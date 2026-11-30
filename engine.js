@@ -239,8 +239,8 @@
             <div class="small">Compare with yours. Did you get the main idea? If not, re-read the card. That's how it sticks! 🧠</div></div>`
           : `<div class="actions" style="margin-top:6px"><button class="btn primary" id="askSave" disabled>💾 Save my answer</button><span class="small" id="askHint"></span></div>`}</div>`;
     }
-    // 2) the multiple-choice check appears only after the typed answer is saved
-    if (c.check && (!c.ask || saved || S.lesson.done || S.replay)) {
+    // 2) the multiple-choice check is shown alongside the typed answer; both unlock after the reading pause and both are required
+    if (c.check) {
       const ch = c.check;
       box += `<div class="checkbox"><b>✋ Your turn:</b> ${ch.q}
         <div class="choices">${ch.c.map((t, i) => `<button class="choice ${st.wrong.includes(i) ? 'wrong' : ''} ${st.ok && i === ch.a ? 'right' : ''}" data-i="${i}" ${st.ok || st.wrong.includes(i) ? 'disabled' : ''}><b>(${LET[i]})</b>${t}</button>`).join('')}</div>
@@ -280,9 +280,13 @@
       ta.placeholder = left > 0 ? `📖 Read the card first… the answer box opens in ${left}s` : 'Type your answer in your own words (at least 4 words)…';
       if ($('askSave')) $('askSave').disabled = left > 0 || wc(ta.value) < 4;
     }
+    // multiple-choice buttons wait for the reading pause too
+    document.querySelectorAll('#cardCheck .checkbox .choice').forEach(b => { const i = +b.dataset.i; b.disabled = left > 0 || st.ok || (st.wrong || []).includes(i); });
     $('cardNext').disabled = left > 0 || needTyped || needCheck;
     const last = k === LCARDS().length - 1;
-    $('cardNext').textContent = left > 0 ? `📖 Read first… ${left}s` : needTyped ? '✍️ Type and save your answer to continue'
+    $('cardNext').textContent = left > 0 ? `📖 Read first… ${left}s`
+      : (needTyped && needCheck) ? '✍️ Save your answer and ✋ answer the check to continue'
+      : needTyped ? '✍️ Type and save your answer to continue'
       : needCheck ? '✋ Answer the check to continue' : (last ? '📝 Last step: explain it back →' : 'Next →');
   }
   function saveAsk() {
@@ -295,12 +299,14 @@
   }
   function cardChoose(i) {
     const k = S.lesson.card, ch = LCARDS()[k].check, st = S.lesson.checks[k];
-    if (st.ok || st.wrong.includes(i)) return;
+    if (st.ok || st.wrong.includes(i) || cardLeft() > 0) return;
+    const ta = $('askText'), draft = ta && !ta.disabled ? ta.value : null;   // keep his unsaved typing when the card re-renders
     if (i === ch.a) {
       st.ok = true; tone(660, .12); tone(880, .2, .1); confetti(8);
       if (!S.replay) gainXP(st.wrong.length ? 2 : 5, LCARDS()[k].warm ? '· warm-up' : '· check');
     } else { st.wrong.push(i); tone(392, .15); }
     renderCard();
+    if (draft !== null && $('askText') && !$('askText').disabled) { $('askText').value = draft; $('askText').oninput(); }
   }
   function cardNext() {
     if (cardLeft() > 0) return;
