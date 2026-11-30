@@ -125,4 +125,18 @@ figure { margin:10px 0 0; }
 .qnode .ql { font-size:11px; font-weight:700; color:#6a7690; margin-top:4px; text-align:center; }
 .qline { flex:0 0 22px; height:4px; background:#c9d3e6; border-radius:2px; margin-bottom:18px; }
 .qline.done { background:#22a06b; }
+/* 🦉 Coach tutor */
+.coachbtn { position:fixed; right:16px; bottom:16px; z-index:80; border:none; border-radius:999px; padding:14px 20px; font-size:17px; font-weight:800; color:#fff; background:linear-gradient(90deg,#7b4fe0,#4c86e0); box-shadow:0 6px 18px rgba(60,40,140,.35); cursor:pointer; font-family:inherit; }
+.coachpanel { position:fixed; right:16px; bottom:76px; z-index:81; width:min(380px, calc(100vw - 32px)); height:min(540px, calc(100vh - 110px)); background:#fff; border-radius:18px; box-shadow:0 12px 40px rgba(20,30,60,.3); display:none; flex-direction:column; overflow:hidden; }
+.coachpanel.open { display:flex; }
+.coachhead { display:flex; align-items:center; gap:8px; padding:10px 14px; background:linear-gradient(90deg,#7b4fe0,#4c86e0); color:#fff; }
+.coachhead .small { color:#e6e0ff; } .coachx { margin-left:auto; background:transparent; border:none; color:#fff; font-size:18px; cursor:pointer; }
+.coachlog { flex:1; overflow-y:auto; padding:12px; background:#f6f5fc; }
+.coachmsg { max-width:85%; padding:9px 12px; border-radius:14px; margin:6px 0; white-space:pre-wrap; font-size:15.5px; line-height:1.45; }
+.coachmsg.coach { background:#fff; border:1px solid #e2def5; }
+.coachmsg.me { background:#4c86e0; color:#fff; margin-left:auto; }
+.coachin { display:flex; gap:6px; padding:8px; border-top:1px solid #e6e3f2; flex-wrap:wrap; }
+.coachin textarea { flex:1; font-family:inherit; font-size:15px; border:2px solid #d5d0ec; border-radius:10px; padding:6px 8px; resize:none; }
+.coachin input { font-size:15px; padding:6px 8px; border:2px solid #d5d0ec; border-radius:10px; }
+.coachnote { font-size:11.5px; color:#7a7f95; padding:0 10px 8px; }
 @media print { .noprint { display:none !important; } body { background:#fff; } .card { box-shadow:none; padding:8px 0; } }
