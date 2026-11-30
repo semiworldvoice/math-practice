@@ -174,6 +174,20 @@ const Q = [
    `Answer: <b>3</b>.` ] }
 ];
 
+// Typed concept questions (one per lesson card, same order as lessonCards). He types first; then he sees the model answer.
+const ASKS = [
+ { q: 'In your own words, what is number theory about?', model: 'Number theory studies whole numbers and their hidden structure: which numbers divide which, how every number is built from primes, and the patterns in remainders and digits.' },
+ { q: 'What does "3 | 12" mean? Use the word "remainder" in your answer.', model: '3 divides 12: when you divide 12 by 3, the remainder is 0. So 12 is a multiple of 3 (12 = 3 × 4).' },
+ { q: 'Why MUST 7 divide 70 + 21? Explain the reason, not just the answer.', model: '70 = 7 × 10 and 21 = 7 × 3, so 70 + 21 = 7 × (10 + 3) = 7 × 13. A sum of two multiples of 7 is a multiple of 7 (Rule 1).' },
+ { q: 'What is a prime number, and why is 1 not prime?', model: 'A prime has exactly two divisors: 1 and itself. The number 1 has only one divisor, so it does not count as prime.' },
+ { q: 'In the Sieve up to 100, why is it enough to cross out multiples of 2, 3, 5 and 7?', model: 'Every composite number up to 100 has a factor no bigger than √100 = 10. The primes up to 10 are 2, 3, 5 and 7, so every composite gets crossed out.' },
+ { q: 'What does the Fundamental Theorem of Arithmetic say? Give an example.', model: 'Every whole number greater than 1 is a product of primes in exactly one way (ignoring order). Example: 360 = 2³ · 3² · 5.' },
+ { q: 'In Euclid\'s proof, why can\'t any prime on the list divide (the product of the list) + 1?', model: 'Each listed prime divides the product, so the product + 1 leaves remainder 1 when you divide by that prime. So none of them divides it.' },
+ { q: 'Explain why odd + odd is always even.', model: 'An odd number is some pairs plus 1 leftover. Two odd numbers have two leftovers, which make one more pair, so everything is in pairs: (2a + 1) + (2b + 1) = 2(a + b + 1).' },
+ { q: 'Division with remainder leads to two big ideas. What are they?', model: 'Remainder 0 gives divisibility (primes, prime factorization, divisors, GCD, LCM). The remainder itself gives remainder arithmetic, cycles and units digits.' }
+];
+lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+
 registerSet({
   id: '2026-11-30-nt-intro', kind: 'practice', limitMin: 40, color: '#2b4c7e',
   titleText: 'Unit 1 Intro: The World of Whole Numbers', title: '📖 Unit 1 Intro: The World of Whole Numbers',
