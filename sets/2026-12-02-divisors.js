@@ -154,7 +154,7 @@ registerSet({
   id: '2026-12-02-divisors', kind: 'practice', warmupFrom: '2026-12-01-primes', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 2: Divisors, GCD & LCM', title: '🔢 Day 2: Divisors, GCD &amp; LCM',
   limitNote: 'Time to wrap up today\'s quest.',
-  intro: `<p class="big">Week 1 · Number Theory · Day 2. Read the lesson (about 8 min), then beat 8 problems. You can reopen the lesson any time with the 📘 button.</p>`,
+  intro: `<p class="big">Week 1 · Number Theory · Day 2. Read the lesson, then beat 8 problems. You can reopen the lesson any time with the 📘 button.</p>`,
   lessonCards, topics: TOPIC, questions: Q
 });
 })();
