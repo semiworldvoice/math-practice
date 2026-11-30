@@ -143,6 +143,18 @@ const Q = [
 
 [1,2,2,4,3,5,0,2].forEach((r, i) => { Q[i].ref = r + 1; });   // which lesson card each problem uses
 
+// Typed concept questions (one per lesson card, same order as lessonCards). He types first; then he sees the model answer.
+const ASKS = [
+ { q: 'What does it mean that a clock works "mod 12"?', model: 'Only the remainder after dividing by 12 matters for the clock: 14 o\'clock is the same as 2 o\'clock, because 14 = 12 + 2.' },
+ { q: 'When you divide by 7, why must the remainder be less than 7?', model: 'If the remainder were 7 or more, another 7 would still fit, so the quotient could go up by 1.' },
+ { q: 'How do you find what day of the week it will be 100 days from now? Explain the idea.', model: 'Days repeat every 7, so full weeks don\'t matter. Only the remainder of 100 ÷ 7 (which is 2) matters, so move 2 days forward.' },
+ { q: 'Why can you multiply the remainders instead of the big numbers?', model: 'Each number is (a multiple of 5) + its remainder. When you multiply, every part except remainder × remainder contains a 5, so only remainder × remainder affects the answer.' },
+ { q: 'In a repeating pattern, what does a remainder of 0 tell you?', model: 'The item is the LAST one in the cycle, because a whole number of cycles has just finished.' },
+ { q: 'Explain the "N + 1" trick for: remainder 2 ÷ 3, remainder 3 ÷ 4, remainder 4 ÷ 5.', model: 'Each time N is one short of a multiple, so N + 1 is a multiple of 3, 4 and 5. The smallest is LCM = 60, so N = 59.' },
+ { q: 'How many numbers from 1 to 50 leave remainder 1 when divided by 10? Explain how you counted.', model: '1, 11, 21, 31, 41: that\'s 5. They are 10k + 1 for k = 0, 1, 2, 3, 4.' }
+];
+lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+
 registerSet({
   id: '2026-12-03-remainders', kind: 'practice', warmupFrom: '2026-12-02-divisors', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 3: Remainders & Patterns', title: '🔁 Day 3: Remainders &amp; Patterns',
