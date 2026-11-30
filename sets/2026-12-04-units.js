@@ -147,7 +147,7 @@ registerSet({
   id: '2026-12-04-units', kind: 'practice', warmupFrom: '2026-12-03-remainders', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 4: Units Digits & Cycles', title: '🔚 Day 4: Units Digits &amp; Cycles',
   limitNote: 'Time to wrap up today\'s quest.',
-  intro: `<p class="big">Week 1 · Number Theory · Day 4. Read the lesson (about 8 min), then beat 8 problems. Goal: every units-digit problem in under 1 minute! ⚡</p>`,
+  intro: `<p class="big">Week 1 · Number Theory · Day 4. Read the lesson, then beat 8 problems. Goal: every units-digit problem in under 1 minute! ⚡</p>`,
   lessonCards, topics: TOPIC, questions: Q
 });
 })();
