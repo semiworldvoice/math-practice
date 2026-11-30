@@ -145,7 +145,7 @@ const Q = [
 [2,2,3,4,5,5,1,5].forEach((r, i) => { Q[i].ref = r; });   // which lesson card each problem uses
 
 registerSet({
-  id: '2026-12-01-divisors', kind: 'practice', limitMin: 40, color: '#2f8f6f',
+  id: '2026-12-01-divisors', kind: 'practice', warmupFrom: '2026-11-30-primes', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 2: Divisors, GCD & LCM', title: '🔢 Day 2: Divisors, GCD &amp; LCM',
   limitNote: 'Time to wrap up today\'s quest.',
   intro: `<p class="big">Week 1 · Number Theory · Day 2. Read the lesson (about 8 min), then beat 8 problems. You can reopen the lesson any time with the 📘 button.</p>`,
