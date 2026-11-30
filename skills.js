@@ -7,7 +7,8 @@ window.SKILLS = {
     'NT.divisors':   { name: 'Divisors, GCD & LCM', idea: 'If n = pᵃ·qᵇ, then n has (a+1)(b+1) divisors. GCD = shared primes with the SMALLER powers; LCM = all primes with the BIGGER powers. GCD × LCM = a × b.' },
     'NT.remainders': { name: 'Remainders & patterns', idea: 'Remainders repeat in cycles. "Remainder 1 when divided by 2, 3, 4…" means N − 1 is a common multiple. You can add or multiply remainders instead of the big numbers.' },
     'NT.units':      { name: 'Units digits & cycles', idea: 'Only the last digit decides the next last digit. Powers cycle: 2→2,4,8,6 · 3→3,9,7,1 · 7→7,9,3,1 · 8→8,4,2,6. Divide the exponent by 4 and use the remainder.' },
-    'NT.digits':     { name: 'Digits & place value', idea: 'A 3-digit number "abc" means 100a + 10b + c. Look at small cases (10³ − 25 = 975) to spot digit patterns.' }
+    'NT.digits':     { name: 'Digits & place value', idea: 'A 3-digit number "abc" means 100a + 10b + c. Look at small cases (10³ − 25 = 975) to spot digit patterns.' },
+    'NT.parity':     { name: 'Even & odd (parity)', idea: 'Even = divisible by 2. odd + odd = even, odd + even = odd, odd × odd = odd, and anything × even = even. Parity often rules out answers fast.' }
   }},
   CP: { name: 'Counting & Probability', icon: '🎲', amc: 'about 5–6 problems per AMC 8', skills: {
     'CP.mult': { name: 'Multiplication principle & lists', idea: 'Independent choices multiply: 3 shirts × 4 pants = 12 outfits. Numbers from a to b inclusive: b − a + 1.' },
