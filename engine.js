@@ -212,7 +212,10 @@
   const CARDS = () => SET.lessonCards || [];
   const LCARDS = () => WARM.concat(CARDS());             // what the lesson screen walks through
   const words = html => String(html).replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-  const minRead = c => c.warm ? 0 : Math.max(12, Math.min(40, Math.round(words(c.html) / 2.2)));   // ~130 wpm reading pace
+  const minRead = c => c.warm ? 0 : 15;                  // 15 s to read the card, then the typed "explain it" box opens
+  const wc = t => String(t || '').trim().split(/\s+/).filter(Boolean).length;
+  const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const typedOf = () => (S.lesson.typed || (S.lesson.typed = {}));
   let cardTick = null;
   function startLesson() { S.started = true; show('lesson'); renderCard(); }
   function renderCard() {
@@ -226,13 +229,35 @@
     $('cardTitle').innerHTML = c.title;
     $('cardBody').innerHTML = c.html;
     const st = S.lesson.checks[k] || (S.lesson.checks[k] = { wrong: [], ok: false });
-    if (c.check) {
+    const saved = typedOf()[k];
+    let box = '';
+    // 1) typed concept question: opens after the reading pause; Coach's model answer is shown only after he saves
+    if (c.ask) {
+      box += `<div class="askbox"><b>✍️ Explain it in your own words:</b> ${c.ask.q}
+        <textarea id="askText" rows="3" ${saved ? 'disabled' : ''}>${saved ? esc(saved.a) : ''}</textarea>
+        ${saved ? `<div class="modelbox"><b>💡 Coach's version:</b> ${c.ask.model}
+            <div class="small">Compare with yours. Did you get the main idea? If not, re-read the card. That's how it sticks! 🧠</div></div>`
+          : `<div class="actions" style="margin-top:6px"><button class="btn primary" id="askSave" disabled>💾 Save my answer</button><span class="small" id="askHint"></span></div>`}</div>`;
+    }
+    // 2) the multiple-choice check appears only after the typed answer is saved
+    if (c.check && (!c.ask || saved || S.lesson.done || S.replay)) {
       const ch = c.check;
-      $('cardCheck').innerHTML = `<div class="checkbox"><b>✋ Your turn:</b> ${ch.q}
+      box += `<div class="checkbox"><b>✋ Your turn:</b> ${ch.q}
         <div class="choices">${ch.c.map((t, i) => `<button class="choice ${st.wrong.includes(i) ? 'wrong' : ''} ${st.ok && i === ch.a ? 'right' : ''}" data-i="${i}" ${st.ok || st.wrong.includes(i) ? 'disabled' : ''}><b>(${LET[i]})</b>${t}</button>`).join('')}</div>
         <div class="feedback" id="cardFb">${st.ok ? '✅ ' + ch.why : st.wrong.length ? '🤔 Not quite. ' + (ch.hint || 'Re-read the card above, then try again.') : ''}</div></div>`;
-      $('cardCheck').querySelectorAll('.choice').forEach(b => b.onclick = () => cardChoose(+b.dataset.i));
-    } else $('cardCheck').innerHTML = '';
+    }
+    $('cardCheck').innerHTML = box;
+    $('cardCheck').querySelectorAll('.choice').forEach(b => b.onclick = () => cardChoose(+b.dataset.i));
+    if (c.ask && !saved) {
+      const ta = $('askText');
+      ta.onkeydown = e => e.stopPropagation();
+      ta.oninput = () => {
+        const n = wc(ta.value);
+        $('askSave').disabled = cardLeft() > 0 || n < 4;
+        $('askHint').textContent = n < 4 ? `${n}/4 words…` : '👍 Ready to save';
+      };
+      $('askSave').onclick = saveAsk;
+    }
     $('cardBack').style.visibility = k === 0 ? 'hidden' : 'visible';
     $('lessonSkip').style.display = (S.lesson.done || S.replay) ? '' : 'none';
     updateNextBtn();
@@ -248,9 +273,25 @@
   function updateNextBtn() {
     const k = S.lesson.card, c = LCARDS()[k]; if (!c) return;
     const st = S.lesson.checks[k] || {}, left = cardLeft(), needCheck = c.check && !st.ok;
-    $('cardNext').disabled = left > 0 || needCheck;
+    const needTyped = c.ask && !typedOf()[k] && !S.lesson.done && !S.replay;
+    const ta = $('askText');
+    if (needTyped && ta) {
+      ta.disabled = left > 0;
+      ta.placeholder = left > 0 ? `📖 Read the card first… the answer box opens in ${left}s` : 'Type your answer in your own words (at least 4 words)…';
+      if ($('askSave')) $('askSave').disabled = left > 0 || wc(ta.value) < 4;
+    }
+    $('cardNext').disabled = left > 0 || needTyped || needCheck;
     const last = k === LCARDS().length - 1;
-    $('cardNext').textContent = left > 0 ? `📖 Read carefully… ${left}s` : needCheck ? '✋ Answer the check to continue' : (last ? '📝 Last step: explain it back →' : 'Next →');
+    $('cardNext').textContent = left > 0 ? `📖 Read first… ${left}s` : needTyped ? '✍️ Type and save your answer to continue'
+      : needCheck ? '✋ Answer the check to continue' : (last ? '📝 Last step: explain it back →' : 'Next →');
+  }
+  function saveAsk() {
+    const k = S.lesson.card, ta = $('askText'); if (!ta || cardLeft() > 0) return;
+    const a = ta.value.trim(); if (wc(a) < 4) return;
+    typedOf()[k] = { a: a.slice(0, 600), words: wc(a), sec: S.lesson.read[k] || 0 };
+    tone(660, .1); tone(880, .15, .08);
+    if (!S.replay) gainXP(3, '· explained');
+    renderCard();
   }
   function cardChoose(i) {
     const k = S.lesson.card, ch = LCARDS()[k].check, st = S.lesson.checks[k];
@@ -621,7 +662,11 @@
     const L = S.lesson || {}, all = LCARDS(), ft = k => { const c = (L.checks || {})[k]; return c && c.ok && c.wrong.length === 0; };
     const warmIdx = all.map((c, k) => c.warm ? k : -1).filter(k => k >= 0);
     const todayIdx = all.map((c, k) => !c.warm && c.check ? k : -1).filter(k => k >= 0);
+    const plain = h => String(h || '').replace(/<[^>]+>/g, '').trim();
+    const typed = L.typed || {};
     return {
+      concepts: Object.keys(typed).map(Number).sort((a, b) => a - b).filter(k => all[k] && all[k].ask).map(k => ({
+        card: plain(all[k].title), q: plain(all[k].ask.q), a: typed[k].a, words: typed[k].words, sec: typed[k].sec })),
       lessonMin: Math.round((L.sec || 0) / 6) / 10,
       warmup: warmIdx.length ? `${warmIdx.filter(ft).length}/${warmIdx.length}` : '',
       checks: todayIdx.length ? `${todayIdx.filter(ft).length}/${todayIdx.length}` : '',
@@ -659,7 +704,8 @@
     if (LCARDS().length) rows += `<tr><th>Time on the lesson</th><td>${ls.lessonMin} min</td></tr>` +
       (ls.warmup ? `<tr><th>Warm-up from yesterday (remembered on 1st try)</th><td><b>${ls.warmup}</b></td></tr>` : '') +
       (ls.checks ? `<tr><th>Lesson checks right on 1st try</th><td>${ls.checks}</td></tr>` : '') +
-      (ls.recap ? `<tr><th>His "explain it back"</th><td><i>${ls.recap.replace(/</g, '&lt;')}</i></td></tr>` : '');
+      (ls.recap ? `<tr><th>His "explain it back"</th><td><i>${ls.recap.replace(/</g, '&lt;')}</i></td></tr>` : '') +
+      (ls.concepts.length ? `<tr><th>His concept answers (${ls.concepts.length})</th><td>${ls.concepts.map(x => `<b>${esc(x.q)}</b><br><i>${esc(x.a)}</i>`).join('<hr style="border:none;border-top:1px solid #dde">')}</td></tr>` : '');
     let extra = '';
     if (SET.bands) { const b = SET.bands.find(b => sm.timedSolo <= b.max); if (b) extra += `<p><b>What it means:</b> ${b.text}</p>`; }
     if (SET.reportNote) extra += SET.reportNote;
@@ -716,7 +762,7 @@
     $('intro').innerHTML = (SET.intro || '') +
       (cards.length ? `<div class="lesson">${WARM.length ? `<b>🧠 First: ${WARM.length} warm-up questions from yesterday</b> (from memory, no peeking!)<br><br>` : ''}
         <b>📘 Today's lesson (${cards.length} cards):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
-        <span class="small">🐢 <b>Take your time:</b> each card unlocks "Next" only after you've had time to read it. Answer each ✋ check, and at the end write the key ideas in your own words. That's what makes it stick! Finish the lesson for +30 XP.
+        <span class="small">🐢 <b>How each card works:</b> read it carefully, then ✍️ explain the idea in your own words (the answer box opens after 15 seconds), compare with Coach's version, and answer the ✋ check. At the end, write the key ideas back. Explaining is what makes it stick! +3 XP per answer, +30 XP for finishing the lesson.
         <br>📄 <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener"><b>Open the lecture notes (PDF)</b></a> on screen, or print them and fill them in as you go. (The 📄 button at the top opens them any time.)</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
       (SET.boss ? `<div class="lesson">⚔️ <b>Boss battle!</b> Every problem you solve damages the ${SET.boss.icon || '🐉'} <b>${SET.boss.name}</b>. First-try solves hit hardest (💥 3), hints still hit (2), and learning from the solution hits for 1.</div>` : '');
