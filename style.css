@@ -54,6 +54,8 @@ figure { margin:10px 0 0; }
 /* hub */
 .set-item { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 18px; border-radius:14px; background:#fff; box-shadow:0 3px 12px rgba(30,50,90,.08); margin:10px 0; text-decoration:none; color:inherit; border:3px solid transparent; }
 .set-item:hover { transform:translateY(-1px); }
+.set-wrap { margin:10px 0; } .set-wrap .set-item { margin:0; }
+.set-links { padding:4px 18px 0; font-size:14px; } .set-links a { text-decoration:none; font-weight:600; }
 .set-item.today { border-color:var(--blue); }
 .set-item.locked { opacity:.5; pointer-events:none; }
 .set-date { font-size:13px; font-weight:700; color:#6a7690; text-transform:uppercase; letter-spacing:.5px; }
