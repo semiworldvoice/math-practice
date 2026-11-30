@@ -651,6 +651,7 @@
     else if (SET.kind === 'amc8') headline = `Diagnostic ${timedSolo}/${n} (alone, 1st try, within ${SET.limitMin} min)`;
     else if (SET.kind === 'amc10') headline = `AMC 10 estimate ${amc10}/150 (${timedSolo}/${n} alone within ${SET.limitMin} min)`;
     else headline = `${solo}/${n} solved alone on the 1st try`;
+    if (!TEST && LCARDS().length && S.lesson && S.lesson.skipped && !S.lesson.done) headline += ' · ⚡ lesson skipped';
     return { n, solo, timedSolo, helped, shown, unfinished, guessed, slow, stars: totalStars(), maxStars: n * 3, topics, weakest, amc10, headline };
   }
 
