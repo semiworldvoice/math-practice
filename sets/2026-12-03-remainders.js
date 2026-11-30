@@ -147,7 +147,7 @@ registerSet({
   id: '2026-12-03-remainders', kind: 'practice', warmupFrom: '2026-12-02-divisors', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 3: Remainders & Patterns', title: '🔁 Day 3: Remainders &amp; Patterns',
   limitNote: 'Time to wrap up today\'s quest.',
-  intro: `<p class="big">Week 1 · Number Theory · Day 3. Read the lesson (about 8 min), then beat 8 problems. Reopen the lesson any time with 📘.</p>`,
+  intro: `<p class="big">Week 1 · Number Theory · Day 3. Read the lesson, then beat 8 problems. Reopen the lesson any time with 📘.</p>`,
   lessonCards, topics: TOPIC, questions: Q
 });
 })();
