@@ -125,6 +125,7 @@ figure { margin:10px 0 0; }
 .qnode .ql { font-size:11px; font-weight:700; color:#6a7690; margin-top:4px; text-align:center; }
 .qline { flex:0 0 22px; height:4px; background:#c9d3e6; border-radius:2px; margin-bottom:18px; }
 .qline.done { background:#22a06b; }
+.copycoach { position:fixed; left:16px; bottom:16px; z-index:79; border:2px solid #7b4fe0; border-radius:999px; padding:10px 16px; font-size:15px; font-weight:700; color:#5b3fd8; background:#fff; box-shadow:0 4px 14px rgba(60,40,140,.2); cursor:pointer; font-family:inherit; }
 /* 🦉 Coach tutor */
 .coachbtn { position:fixed; right:16px; bottom:16px; z-index:80; border:none; border-radius:999px; padding:14px 20px; font-size:17px; font-weight:800; color:#fff; background:linear-gradient(90deg,#7b4fe0,#4c86e0); box-shadow:0 6px 18px rgba(60,40,140,.35); cursor:pointer; font-family:inherit; }
 .coachpanel { position:fixed; right:16px; bottom:76px; z-index:81; width:min(380px, calc(100vw - 32px)); height:min(540px, calc(100vh - 110px)); background:#fff; border-radius:18px; box-shadow:0 12px 40px rgba(20,30,60,.3); display:none; flex-direction:column; overflow:hidden; }
