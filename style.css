@@ -108,6 +108,10 @@ figure { margin:10px 0 0; }
 .checkbox { background:#eef7ff; border:2px solid #9cc3f0; border-radius:14px; padding:14px 18px; margin-top:14px; }
 .checkbox .choices { margin-top:8px; }
 .reviewbtn { margin-top:8px; }
+.askbox { background:#f4f1ff; border:2px solid #b9a8f0; border-radius:14px; padding:12px 16px; margin-top:14px; font-size:17px; }
+.askbox textarea { width:100%; margin-top:8px; font-size:17px; font-family:inherit; padding:10px; border-radius:10px; border:2px solid #cfc4f2; resize:vertical; }
+.askbox textarea:disabled { background:#efedf7; }
+.modelbox { background:#eaf7f0; border-left:5px solid #22a06b; border-radius:10px; padding:10px 14px; margin-top:10px; }
 /* boss battle */
 .bossbox { display:flex; align-items:center; gap:14px; padding:12px 18px; background:linear-gradient(90deg,#3a1f4f,#5b2a3c); color:#fff; }
 .bossicon { font-size:44px; transition:transform .2s; }
@@ -128,6 +132,7 @@ figure { margin:10px 0 0; }
 .qline { flex:0 0 22px; height:4px; background:#c9d3e6; border-radius:2px; margin-bottom:18px; }
 .qline.done { background:#22a06b; }
 .copycoach { position:fixed; left:16px; bottom:16px; z-index:79; border:2px solid #7b4fe0; border-radius:999px; padding:10px 16px; font-size:15px; font-weight:700; color:#5b3fd8; background:#fff; box-shadow:0 4px 14px rgba(60,40,140,.2); cursor:pointer; font-family:inherit; }
+.copycoach-how { position:fixed; left:16px; bottom:66px; z-index:79; font-size:13px; font-weight:700; color:#5b3fd8; background:#fff; border-radius:999px; padding:4px 10px; box-shadow:0 2px 8px rgba(60,40,140,.15); text-decoration:none; }
 /* 🦉 Coach tutor */
 .coachbtn { position:fixed; right:16px; bottom:16px; z-index:80; border:none; border-radius:999px; padding:14px 20px; font-size:17px; font-weight:800; color:#fff; background:linear-gradient(90deg,#7b4fe0,#4c86e0); box-shadow:0 6px 18px rgba(60,40,140,.35); cursor:pointer; font-family:inherit; }
 .coachpanel { position:fixed; right:16px; bottom:76px; z-index:81; width:min(380px, calc(100vw - 32px)); height:min(540px, calc(100vh - 110px)); background:#fff; border-radius:18px; box-shadow:0 12px 40px rgba(20,30,60,.3); display:none; flex-direction:column; overflow:hidden; }
