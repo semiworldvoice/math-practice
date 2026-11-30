@@ -191,6 +191,20 @@ const lessonCards = [
 
 [2,3,5,4,3,6,1,2,6,3].forEach((r, i) => { Q[i].ref = r + 1; });   // which lesson card each problem uses
 
+// Typed concept questions (one per lesson card, same order as lessonCards). He types first; then he sees the model answer.
+const ASKS = [
+ { q: 'How do today\'s divisibility rules connect to yesterday\'s "sum rule"?', model: 'Each rule splits the number into a part that is already a multiple (all the hundreds for 4, or the 9s, 99s, 999s for 9) plus a leftover. By the sum rule, only the leftover decides.' },
+ { q: 'What is the difference between a divisor of 6 and a multiple of 6? Give one example of each.', model: 'A divisor goes into 6 evenly, like 3. A multiple is 6 times a whole number, like 18.' },
+ { q: 'Is 2 prime? Why is it the only even prime?', model: 'Yes, 2\'s only divisors are 1 and 2. Every other even number is also divisible by 2, so it has more than two divisors.' },
+ { q: 'Why do you only need to test primes up to √n to check whether n is prime?', model: 'Divisors come in pairs that multiply to n, and one number in each pair is at most √n. If nothing up to √n divides n, nothing bigger can either.' },
+ { q: 'Write the prime factorization of 60 and explain how you found it.', model: '60 = 6 × 10 = (2 · 3) · (2 · 5) = 2² · 3 · 5. Keep splitting into factors until every piece is prime.' },
+ { q: 'Why does the divisibility rule for 4 only look at the last two digits?', model: '100 is a multiple of 4, so all the hundreds (and thousands…) are divisible by 4. Only the last two digits can leave a remainder.' },
+ { q: 'Why does adding the digits tell you whether a number is divisible by 9?', model: '10 = 9 + 1, 100 = 99 + 1, and so on, so the number = (a multiple of 9) + (its digit sum). Only the digit sum decides.' },
+ { q: 'To test divisibility by 12, why do we check 3 and 4 instead of 2 and 6?', model: '12 = 3 × 4, and 3 and 4 share no common factor. 2 and 6 share the factor 2, so 18 passes both tests but isn\'t divisible by 12.' },
+ { q: 'Name one trap from today\'s lesson and how to avoid it.', model: 'For example: 1 is not prime; "different prime factors" counts each prime once; numbers like 91 = 7 × 13 look prime but aren\'t, so test them.' }
+];
+lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+
 registerSet({
   id: '2026-12-01-primes', kind: 'practice', warmupFrom: '2026-11-30-nt-intro', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 1: Primes & Divisibility', title: '🔢 Day 1: Primes &amp; Divisibility',
