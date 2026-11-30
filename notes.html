@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Math Quest: Lecture Notes</title>
+<style>
+  @page { size: letter; margin: 0.6in 0.65in; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1d2433; font-size: 13.5px; line-height: 1.5; max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 2px; } h2 { font-size: 16.5px; margin: 18px 0 6px; color: #2b4c7e; border-bottom: 1.5px solid #2b4c7e; padding-bottom: 2px; }
+  .sub { color: #5a6680; font-size: 12.5px; }
+  .focus { border: 2px solid #2f8f6f; background: #eef8f3; border-radius: 10px; padding: 8px 14px; margin: 10px 0; }
+  .focus ol { margin: 4px 0 2px 18px; padding: 0; }
+  .card { page-break-inside: avoid; margin-bottom: 6px; }
+  .ex, .why, .amc { border-radius: 8px; padding: 6px 12px; margin: 6px 0; }
+  .ex { background: #f3f6fc; border-left: 4px solid #4c86e0; } .why { background: #fff8e6; border-left: 4px solid #f0a43a; } .amc { background: #f1eefc; border-left: 4px solid #7b4fe0; }
+  table { border-collapse: collapse; margin: 4px 0; } th, td { border: 1px solid #b9c3d6; padding: 3px 7px; font-size: 12.5px; }
+  .notes { border: 1px dashed #9aa7c0; border-radius: 8px; padding: 6px 12px 2px; margin: 8px 0; }
+  .line { border-bottom: 1px solid #c7cfdd; height: 24px; }
+  .check { background: #eef7ff; border: 1.5px solid #9cc3f0; border-radius: 8px; padding: 6px 12px; margin: 6px 0; }
+  .check .opts span { display: inline-block; margin-right: 16px; }
+  .key { page-break-before: always; } .key li { margin: 4px 0; }
+  .fr { display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; font-size:.85em; line-height:1.1; margin:0 2px; }
+  .fr > span:first-child { border-bottom:1px solid currentColor; padding:0 2px; }
+  @media screen { body { padding: 20px; } .printbtn { position: fixed; top: 10px; right: 10px; } }
+  @media print { .printbtn { display: none; } }
+</style>
+</head>
+<body>
+<button class="printbtn" onclick="window.print()">🖨 Print / Save as PDF</button>
+<div id="doc">Loading…</div>
+<script>
+window.fr = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+(function () {
+  const id = new URLSearchParams(location.search).get('set') || '';
+  const doc = document.getElementById('doc');
+  if (!/^[a-z0-9-]+$/.test(id)) { doc.textContent = 'No set chosen.'; return; }
+  const load = (sid, cb) => { const s = document.createElement('script'); s.src = 'sets/' + sid + '.js'; s.onerror = () => cb(null); document.head.appendChild(s); window.registerSet = x => cb(x); };
+  const L = 'ABCDE';
+  load(id, set => {
+    if (!set) { doc.textContent = 'Set not found.'; return; }
+    const finish = prev => {
+      const cards = set.lessonCards || [];
+      const [y, m, d] = id.slice(0, 10).split('-').map(Number);
+      const day = isNaN(y) ? '' : new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      let h = `<h1>${set.title}</h1><div class="sub">Math Quest · Daily Lecture Notes${day ? ' · ' + day : ''} · Name: ______________________</div>`;
+      if (cards.length) {
+        h += `<div class="focus"><b>🎯 Today's focus.</b> By the end of today you should be able to:<ol>${cards.map(c => `<li>${c.title.replace(/^\d+\.\s*/, '')}</li>`).join('')}</ol>
+          <b>How to use these notes:</b> read one idea at a time (on screen or here), write the key point in <i>My notes</i> in your own words, and try each ✋ check <b>before</b> looking at the answer key on the last page.</div>`;
+        if (prev && prev.lessonCards) h += `<div class="focus" style="border-color:#4c86e0;background:#f1f6ff"><b>🧠 Warm-up first:</b> today's quest starts with questions from yesterday (<b>${prev.titleText}</b>). Quickly remind yourself: ${prev.lessonCards.map(c => c.title.replace(/^\d+\.\s*/, '')).join(' · ')}.</div>`;
+        cards.forEach((c, i) => {
+          h += `<div class="card"><h2>${c.title}</h2>${c.html}
+            <div class="notes"><b>✍️ My notes (in my own words):</b><div class="line"></div><div class="line"></div></div>`;
+          if (c.check) h += `<div class="check"><b>✋ Check ${i + 1}:</b> ${c.check.q}<div class="opts">${c.check.c.map((t, k) => `<span>(${L[k]}) ${t}</span>`).join('')}</div>My answer: ______</div>`;
+          h += `</div>`;
+        });
+        h += `<div class="card"><h2>📝 Explain it back</h2><p>Without looking, write the 2–3 most important ideas from today, as if you were teaching a friend:</p>
+          <div class="notes"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div></div>`;
+        h += `<div class="key"><h2>🔑 Answer key for the checks</h2><ol>${cards.filter(c => c.check).map(c => `<li><b>(${L[c.check.a]}) ${c.check.c[c.check.a]}</b>: ${c.check.why}</li>`).join('')}</ol>
+          <p class="sub">Then go to the website and beat today's ${set.questions.length} problems. Each problem shows which idea above it uses. 💪</p></div>`;
+      } else {
+        h += `<div class="focus"><b>🎯 Today:</b> ${set.titleText}. ${set.mode === 'test' ? 'A real test under test conditions: 40 minutes, no calculator, answer every question.' : 'Mixed review of this week\'s ideas. For each problem, first name the skill, then use its method.'}</div>`;
+        if (set.lesson) h += set.lesson;
+        if (set.mode === 'test') h += `<h2>⏱ Test-day strategy</h2><ul><li>#1–10 in about 10 min, #11–20 in about 15 min, then #21–25.</li><li>Stuck for 2 minutes? Guess, circle it, move on, come back.</li><li>No penalty for wrong answers on the AMC 8: fill in every question.</li><li>Read the last sentence twice: watch for NOT, at least, exactly, units.</li></ul>
+          <h2>✍️ Scratch work</h2>${'<div class="line"></div>'.repeat(18)}`;
+      }
+      doc.innerHTML = h;
+      document.title = 'Lecture Notes: ' + set.titleText;
+    };
+    if (set.warmupFrom) load(set.warmupFrom, finish); else finish(null);
+  });
+})();
+</script>
+</body>
+</html>
