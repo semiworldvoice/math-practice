@@ -1,0 +1,153 @@
+// Daily set (rescheduled 2026-11-29: Unit 1 intro inserted on Nov 30). Week 1 (Number Theory), Day 3: remainders & repeating patterns.
+// Builds toward units-digit cycles (diagnostic #5) and modular arithmetic (AMC 10 set #7).
+(function () {
+const TOPIC = { NT: 'Number Theory' };
+
+const lessonCards = [
+{ title: '🗺 Big picture: arithmetic with remainders',
+  html: `<p>Remember from the Unit 1 intro: every division gives a quotient and a <b>remainder</b> (a = b × q + r). So far we mostly cared about remainder 0 (divisibility). Today the <b>remainder itself</b> is the star.</p>
+  <div class="why"><b>The big discovery:</b> you can often <b>throw away the quotient</b> and calculate with remainders alone. Mathematicians call this <b>modular arithmetic</b>, and Gauss wrote the first full theory of it in 1801.
+  You already use it every day: a clock works "mod 12". 3 hours after 11 o'clock is 2 o'clock, because 11 + 3 = 14, and 14 leaves remainder 2 when divided by 12.</div>
+  <p>Today: why remainders can be added and multiplied, why patterns repeat in cycles, and how to find "the 2026th thing" in a pattern.</p>` },
+
+{ title: '1. What a remainder really is',
+  html: `<p>When you divide N by d, you get a quotient q and a remainder r:</p>
+  <div class="ex"><b>N = d × q + r</b>, and the remainder is always <b>0 ≤ r &lt; d</b>.<br>
+  47 ÷ 5: 47 = 5 × 9 + <b>2</b> → remainder 2. (A remainder of 7 would be impossible here: 7 ≥ 5 means another 5 still fits.)</div>
+  <div class="why"><b>Useful way to think:</b> "N leaves remainder 7 when divided by 12" means N = 12k + 7 for some whole number k: N is one of 7, 19, 31, 43, …</div>`,
+  check: { q: 'What is the remainder when 100 is divided by 7?', c: ['1', '2', '3', '4', '6'], a: 1,
+    hint: 'Find the biggest multiple of 7 that is at most 100.', why: '7 × 14 = 98 and 100 − 98 = 2.' } },
+
+{ title: '2. Clock and calendar math: cycles',
+  html: `<p>Anything that repeats every k steps only cares about the <b>remainder when you divide by k</b>.</p>
+  <div class="ex">Days repeat every 7. <b>100 days from Wednesday:</b> 100 = 7 × 14 + 2, so 14 full weeks land on Wednesday again, then +2 days → <b>Friday</b>.<br>
+  A clock repeats every 12 hours: <b>50 hours after 3 o'clock</b>: 50 = 12 × 4 + 2 → 5 o'clock.</div>
+  <div class="why"><b>Digit-sum bonus:</b> a number leaves the same remainder as its digit sum when divided by 9 (or 3). Example: 2026 → 2 + 0 + 2 + 6 = 10 → remainder 1. (That's why the rule for 9 works!)</div>`,
+  check: { q: 'Today is Monday. What day of the week is it 30 days from today?', c: ['Tuesday', 'Wednesday', 'Thursday', 'Saturday', 'Sunday'], a: 1,
+    hint: '30 = 7 × 4 + 2. Move 2 days forward from Monday.', why: '4 full weeks bring you back to Monday; 2 more days → Wednesday.' } },
+
+{ title: '3. Remainders of sums and products',
+  html: `<p>You can replace each number by its remainder <b>before</b> adding or multiplying.</p>
+  <div class="ex"><b>(37 × 59) ÷ 5:</b> 37 leaves 2 and 59 leaves 4 → 2 × 4 = 8 → remainder <b>3</b>.<br>
+  <b>(48 + 76) ÷ 7:</b> 48 leaves 6, 76 leaves 6 → 6 + 6 = 12 → remainder <b>5</b>.</div>
+  <div class="why"><b>Why it works:</b> 37 = 5·7 + 2 and 59 = 5·11 + 4. When you multiply them out, every part except 2 × 4 contains a factor of 5, so only 2 × 4 = 8 matters for the remainder.</div>`,
+  check: { q: 'What is the remainder when 23 × 24 is divided by 5?', c: ['0', '1', '2', '3', '4'], a: 2,
+    hint: '23 leaves 3 and 24 leaves 4. Multiply the remainders: 3 × 4 = 12.', why: '12 = 5 × 2 + 2 → remainder 2. (Check: 23 × 24 = 552, which ends in 2.)' } },
+
+{ title: '4. "What is the 2026th…?" Repeating patterns',
+  html: `<p>For a pattern that repeats every k items, item number n matches item (remainder of n ÷ k).</p>
+  <div class="ex">Pattern red, blue, green, red, blue, green, … (k = 3).<br>50th item: 50 = 3 × 16 + 2 → 2nd color → <b>blue</b>.<br>
+  51st item: 51 = 3 × 17 + <b>0</b> → remainder 0 → the <b>LAST</b> color → <b>green</b>.</div>
+  <div class="why"><b>⚠️ The #1 trap:</b> remainder 0 means "end of a full cycle", so it's the LAST item, not the first.</div>`,
+  check: { q: 'The letters A B C D repeat forever: A B C D A B C D … What is the 40th letter?', c: ['A', 'B', 'C', 'D', 'Cannot tell'], a: 3,
+    hint: '40 ÷ 4 = 10 remainder 0. What does remainder 0 mean?', why: 'Remainder 0 → the last letter of the cycle → D.' } },
+
+{ title: '5. Two clever remainder tricks',
+  html: `<div class="ex"><b>Trick 1: "remainder 1 every time".</b> N leaves remainder 1 when divided by 3, 4 and 5 → N − 1 is a multiple of all three → N − 1 = LCM(3, 4, 5) = 60 → N = <b>61</b>.</div>
+  <div class="ex"><b>Trick 2: "one short every time".</b> N leaves remainder 2 ÷ 3, remainder 3 ÷ 4, remainder 4 ÷ 5. Each time N is 1 short of a multiple → N + 1 = 60 → N = <b>59</b>.</div>
+  <div class="why">Both tricks turn a remainder puzzle into an <b>LCM</b> problem, connecting yesterday's lesson to today's.</div>`,
+  check: { q: 'What is the smallest number greater than 1 that leaves remainder 1 when divided by 2, by 3, and by 4?', c: ['5', '7', '13', '25', '24'], a: 2,
+    hint: 'N − 1 must be a multiple of 2, 3 and 4. Smallest one: LCM(2, 3, 4).', why: 'LCM(2, 3, 4) = 12, so N = 13. Check: 13 = 2·6+1 = 3·4+1 = 4·3+1 ✓' } },
+
+{ title: '6. Counting numbers with a given remainder (and the AMC 8)',
+  html: `<p>Numbers that leave remainder 3 when divided by 7 are 3, 10, 17, 24, …, which is 7k + 3.</p>
+  <div class="ex"><b>How many from 1 to 100?</b> The biggest is 94 = 7 × 13 + 3, so k runs from 0 to 13 → <b>14 numbers</b>. (Off-by-one trap: 0 to 13 is 14 values, not 13.)</div>
+  <div class="amc"><b>🧭 On the AMC 8:</b> remainder ideas appear about 1–2 times per test: days of the week, repeating patterns, "the 2026th digit", and units digits (tomorrow's lesson!).</div>`,
+  check: { q: 'How many numbers from 1 to 50 leave a remainder of 2 when divided by 5?', c: ['9', '10', '11', '12', '25'], a: 1,
+    hint: 'They are 2, 7, 12, …, 47. Write them as 5k + 2. What values does k take?', why: '47 = 5 × 9 + 2, so k = 0, 1, …, 9 → 10 numbers.' } }
+];
+
+const Q = [
+{ t:'NT', skill:'NT.remainders', q:`Today is Wednesday. What day of the week will it be 100 days from today?`,
+  c:['Monday','Thursday','Friday','Saturday','Sunday'], a:2,
+  h:[`The days repeat every 7. Only the remainder of 100 ÷ 7 matters.`,
+     `100 = 7 × 14 + 2. Move forward 2 days from Wednesday.`],
+  steps:[
+   `Every 7 days it's Wednesday again, so throw away full weeks.`,
+   `100 ÷ 7 = 14 remainder 2 (since 7 × 14 = 98).`,
+   `Move 2 days forward from Wednesday: Thursday, <b>Friday</b>.` ] },
+
+{ t:'NT', skill:'NT.remainders', q:`What is the remainder when 2026 is divided by 9?`,
+  c:['0','1','2','4','8'], a:1,
+  h:[`A number and its digit sum leave the same remainder when divided by 9.`,
+     `2 + 0 + 2 + 6 = 10. What is the remainder of 10 ÷ 9?`],
+  steps:[
+   `Shortcut: a number leaves the same remainder as its digit sum when divided by 9 (and by 3).`,
+   `Digit sum: 2 + 0 + 2 + 6 = 10.`,
+   `10 ÷ 9 = 1 remainder <b>1</b>.`,
+   `Check: 9 × 225 = 2025, and 2026 − 2025 = 1 ✓` ] },
+
+{ t:'NT', skill:'NT.remainders', q:`What is the remainder when 37 × 59 is divided by 5?`,
+  c:['0','1','2','3','4'], a:3,
+  h:[`You don't need to multiply 37 × 59. Find each number's remainder when divided by 5 first.`,
+     `37 leaves 2 and 59 leaves 4. Multiply the remainders: 2 × 4 = 8. Now find 8's remainder.`],
+  steps:[
+   `37 = 35 + 2 → remainder 2.`,
+   `59 = 55 + 4 → remainder 4.`,
+   `Multiply the remainders: 2 × 4 = 8.`,
+   `8 ÷ 5 = 1 remainder <b>3</b>.`,
+   `Check: 37 × 59 = 2183, which ends in 3, so dividing by 5 leaves 3 ✓` ] },
+
+{ t:'NT', skill:'NT.remainders', q:`What is the smallest positive integer that leaves remainder 2 when divided by 3, remainder 3 when divided by 4, and remainder 4 when divided by 5?`,
+  c:['29','47','53','58','59'], a:4,
+  h:[`Notice each remainder is exactly 1 less than the divisor. What happens if you add 1 to the number?`,
+     `N + 1 is divisible by 3, 4, and 5. The smallest such number is LCM(3, 4, 5).`],
+  steps:[
+   `Each remainder is 1 less than its divisor, so N is "1 short" of a multiple of 3, of 4, and of 5.`,
+   `That means N + 1 is a multiple of 3, 4, and 5.`,
+   `The smallest common multiple: LCM(3, 4, 5) = 60.`,
+   `N + 1 = 60, so N = <b>59</b>.`,
+   `Check: 59 = 3·19 + 2 ✓, 59 = 4·14 + 3 ✓, 59 = 5·11 + 4 ✓` ] },
+
+{ t:'NT', skill:'NT.remainders', q:`Beads are put on a string in the repeating color pattern red, blue, green, yellow, purple, red, blue, green, yellow, purple, … What color is the 2026th bead?`,
+  c:['red','blue','green','yellow','purple'], a:0,
+  h:[`The pattern repeats every 5 beads. Find the remainder of 2026 ÷ 5.`,
+     `2026 = 5 × 405 + 1. Remainder 1 means the 1st color in the cycle.`],
+  steps:[
+   `The cycle has 5 colors, so bead number n has the same color as bead (remainder of n ÷ 5).`,
+   `2026 ÷ 5 = 405 remainder 1 (since 5 × 405 = 2025).`,
+   `Remainder 1 → the 1st color: <b>red</b>.`,
+   `⚠️ If the remainder were 0, it would be the LAST color (purple), not the first.` ] },
+
+{ t:'NT', skill:'NT.remainders', q:`How many integers from 1 to 100 leave a remainder of 3 when divided by 7?`,
+  c:['12','13','14','15','16'], a:2,
+  h:[`List them: 3, 10, 17, 24, … (start at 3 and keep adding 7).`,
+     `The biggest one up to 100 is 94. Count how many steps of 7 go from 3 to 94.`],
+  steps:[
+   `The numbers are 3, 10, 17, …, each 7 more than the one before.`,
+   `The largest one ≤ 100: 7 × 13 + 3 = 94 (the next, 101, is too big).`,
+   `They are 7k + 3 for k = 0, 1, 2, …, 13.`,
+   `That's 13 − 0 + 1 = <b>14</b> numbers.`,
+   `⚠️ Off-by-one trap: k from 0 to 13 is 14 values, not 13.` ] },
+
+{ t:'NT', skill:'NT.remainders', q:`When a number N is divided by 12, the remainder is 7. What is the remainder when N is divided by 4?`,
+  c:['0','1','2','3','Not enough information'], a:3,
+  h:[`Write N = 12k + 7 for some whole number k. Try a few: 7, 19, 31, …`,
+     `12k is always a multiple of 4, so only the 7 matters. What is 7 ÷ 4's remainder?`],
+  steps:[
+   `N = 12k + 7 (some multiple of 12, plus 7).`,
+   `12k = 4 × 3k is always divisible by 4, so it leaves no remainder.`,
+   `So N leaves the same remainder as 7: 7 = 4 + 3 → remainder <b>3</b>.`,
+   `Check with examples: 7 → 3, 19 → 3, 31 → 3 ✓ (the answer IS determined, since 4 divides 12).` ] },
+
+{ t:'NT', skill:'NT.remainders', q:`What is the remainder when 1 + 2 + 3 + … + 100 is divided by 7?`,
+  c:['0','1','2','3','4'], a:3,
+  h:[`First find the sum: 1 + 2 + … + n = n(n + 1) ÷ 2.`,
+     `The sum is 100 × 101 ÷ 2 = 5050. Now divide by 7: 7 × 721 = 5047.`],
+  steps:[
+   `Sum formula: 1 + 2 + … + 100 = 100 × 101 ÷ 2 = 5050.`,
+   `Divide by 7: 7 × 700 = 4900, and 5050 − 4900 = 150.`,
+   `150 = 7 × 21 + 3.`,
+   `So the remainder is <b>3</b>. (Check: 7 × 721 = 5047 and 5050 − 5047 = 3 ✓)` ] }
+];
+
+[1,2,2,4,3,5,0,2].forEach((r, i) => { Q[i].ref = r + 1; });   // which lesson card each problem uses
+
+registerSet({
+  id: '2026-12-03-remainders', kind: 'practice', warmupFrom: '2026-12-02-divisors', limitMin: 40, color: '#2f8f6f',
+  titleText: 'Day 3: Remainders & Patterns', title: '🔁 Day 3: Remainders &amp; Patterns',
+  limitNote: 'Time to wrap up today\'s quest.',
+  intro: `<p class="big">Week 1 · Number Theory · Day 3. Read the lesson (about 8 min), then beat 8 problems. Reopen the lesson any time with 📘.</p>`,
+  lessonCards, topics: TOPIC, questions: Q
+});
+})();
