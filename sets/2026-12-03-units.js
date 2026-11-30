@@ -1,0 +1,148 @@
+// Daily set: Thu Dec 3, 2026. Week 1 (Number Theory), Day 4: units digits & power cycles.
+// Targets: diagnostic #5 (units digit of 7^2026: 4 wrong guesses, 13.7 minutes).
+(function () {
+const TOPIC = { NT: 'Number Theory' };
+
+const lessonCards = [
+{ title: '1. Why only the last digit matters',
+  html: `<p>To find the units (ones) digit of a product, multiply just the units digits.</p>
+  <div class="why"><b>Why:</b> 38 × 47 = (30 + 8)(40 + 7). Every part except 8 × 7 has a factor of 10, so it ends in 0 and can't change the last digit.
+  Only 8 × 7 = 5<b>6</b> matters → 38 × 47 ends in <b>6</b>. (Check: 38 × 47 = 1786 ✓)</div>
+  <div class="ex">23 × 47 × 89: 3 × 7 = 21 → keep 1; then 1 × 9 = 9 → ends in <b>9</b>.</div>`,
+  check: { q: 'What is the units digit of 38 × 47?', c: ['4', '5', '6', '8', '1'], a: 2,
+    hint: 'Multiply only the last digits: 8 × 7.', why: '8 × 7 = 56 → units digit 6.' } },
+
+{ title: '2. Powers repeat in cycles',
+  html: `<p>Each new power multiplies the last digit by the base, so the last digits <b>must</b> start repeating.</p>
+  <div class="ex"><b>Powers of 2:</b> 2, 4, 8, 16, 32, 64, 128, 256… → last digits <b>2, 4, 8, 6</b>, 2, 4, 8, 6… (cycle length 4)<br>
+  <b>Powers of 3:</b> 3, 9, 27, 81, 243… → <b>3, 9, 7, 1</b>, 3… (length 4)<br>
+  <b>Powers of 7:</b> 7, 49, 343, 2401… → <b>7, 9, 3, 1</b>, 7… (length 4)</div>
+  <div class="why"><b>No memorizing needed:</b> to find any cycle, keep multiplying <i>only the last digit</i>. For 7: 7 → 7×7 = 4<b>9</b> → 9×7 = 6<b>3</b> → 3×7 = 2<b>1</b> → 1×7 = <b>7</b>, back to the start.</div>`,
+  check: { q: 'What is the units digit of 3³ (= 3 × 3 × 3)?', c: ['1', '3', '6', '7', '9'], a: 3,
+    hint: 'The cycle of 3 is 3, 9, 7, 1. Which is 3rd?', why: '3³ = 27 → units digit 7.' } },
+
+{ title: '3. The 3-step method (the diagnostic problem, solved in 1 minute)',
+  html: `<div class="ex"><b>Units digit of 7<sup>2026</sup>:</b><br>
+  <b>① Find the cycle:</b> 7, 9, 3, 1 (length 4).<br>
+  <b>② Divide the exponent by the cycle length:</b> 2026 ÷ 4 = 506 remainder <b>2</b>.<br>
+  <b>③ Use the remainder as the position:</b> remainder 2 → 2nd digit of the cycle → <b>9</b>.</div>
+  <div class="why"><b>Why step ② works:</b> after every 4 powers the last digit returns to 7. 2026 = 4 × 506 + 2, so 506 full cycles bring us back to the start, then we go 2 more steps: 7, <b>9</b>.<br>
+  This is yesterday's remainder lesson in action!</div>
+  <p>On the diagnostic this took 14 minutes and 4 guesses. With this method it takes about 1 minute. ⚡</p>`,
+  check: { q: 'What is the units digit of 2²⁰²⁶?', c: ['2', '4', '6', '8', '0'], a: 1,
+    hint: 'Cycle of 2: 2, 4, 8, 6. Find 2026 ÷ 4\'s remainder.', why: '2026 = 4 × 506 + 2 → 2nd digit of 2, 4, 8, 6 → 4.' } },
+
+{ title: '4. Remainder 0 means the END of the cycle',
+  html: `<div class="ex"><b>Units digit of 3<sup>100</sup>:</b> cycle 3, 9, 7, 1. 100 ÷ 4 = 25 remainder <b>0</b>.<br>
+  Remainder 0 → exactly 25 full cycles → we land on the <b>last</b> digit of the cycle → <b>1</b>.</div>
+  <div class="why"><b>Check with small numbers:</b> 3⁴ = 81 ends in 1, and 4 ÷ 4 leaves remainder 0. So remainder 0 ↔ the 4th (last) position. ✓<br>
+  When unsure, test a small exponent with the same remainder.</div>`,
+  check: { q: 'What is the units digit of 3¹⁰⁰?', c: ['1', '3', '7', '9', '0'], a: 0,
+    hint: '100 ÷ 4 leaves remainder 0. Remainder 0 → the last digit of the cycle 3, 9, 7, 1.', why: 'Remainder 0 → last in the cycle → 1.' } },
+
+{ title: '5. Short cycles, and only the base\'s last digit matters',
+  html: `<div class="ex"><b>Always the same:</b> bases ending in 0, 1, 5, 6 (6 × 6 = 36 → still 6).<br>
+  <b>Length 2:</b> bases ending in 4 → 4, 6, 4, 6 (odd exponent → 4, even → 6). Ending in 9 → 9, 1 (odd → 9, even → 1).<br>
+  <b>Length 4:</b> bases ending in 2, 3, 7, 8.</div>
+  <div class="why"><b>Big bases:</b> 17<sup>17</sup> behaves exactly like 7<sup>17</sup>, and 2029<sup>5</sup> like 9<sup>5</sup>. Only the base's last digit matters (card 1!).</div>`,
+  check: { q: 'What is the units digit of 19¹⁹?', c: ['1', '3', '7', '9', '0'], a: 3,
+    hint: '19 ends in 9. The cycle of 9 is 9, 1. Is 19 odd or even?', why: '9 has the cycle 9, 1, and an odd exponent gives 9.' } },
+
+{ title: '6. Bonus tricks and the AMC 8',
+  html: `<div class="ex"><b>Factorials:</b> 5! = 120 ends in 0, and so does every later factorial (they all contain 2 × 5). So 1! + 2! + … + 50! ends like 1 + 2 + 6 + 24 = 33 → <b>3</b>.<br>
+  <b>Pair 2s with 5s:</b> 2<sup>10</sup> × 5<sup>10</sup> = 10<sup>10</sup> ends in 0.</div>
+  <div class="amc"><b>🧭 On the AMC 8:</b> units-digit questions are quick points: find the cycle, divide, done. <b>Never guess-cycle through the answer choices.</b> Writing the cycle takes 30 seconds.</div>`,
+  check: { q: 'What is the units digit of 1! + 2! + 3! + … + 10!?', c: ['0', '1', '3', '4', '9'], a: 2,
+    hint: 'From 5! on, every term ends in 0. Add only 1! + 2! + 3! + 4!.', why: '1 + 2 + 6 + 24 = 33 → units digit 3.' } }
+];
+
+const Q = [
+{ t:'NT', skill:'NT.units', q:`What is the units digit of 23 × 47 × 89 ?`,
+  c:['0','1','3','7','9'], a:4,
+  h:[`Only the last digits matter: work with 3 × 7 × 9.`,
+     `3 × 7 = 21 → keep the 1. Then 1 × 9 = ?`],
+  steps:[
+   `Keep only the units digits: 3, 7, 9.`,
+   `3 × 7 = 21 → units digit 1.`,
+   `1 × 9 = 9 → units digit <b>9</b>.`,
+   `(The real product is 96,189. It ends in 9 ✓)` ] },
+
+{ t:'NT', skill:'NT.units', q:`What is the units digit of 2<sup>10</sup> ?`,
+  c:['0','2','4','6','8'], a:2,
+  h:[`Write the cycle of 2: 2, 4, 8, 16 → 6, 32 → 2, … The cycle is 2, 4, 8, 6.`,
+     `10 ÷ 4 = 2 remainder 2. Which digit is 2nd in the cycle?`],
+  steps:[
+   `Cycle of last digits for powers of 2: 2, 4, 8, 6 (length 4).`,
+   `Divide the exponent by 4: 10 ÷ 4 = 2 remainder 2.`,
+   `Remainder 2 → 2nd digit of the cycle → <b>4</b>.`,
+   `Check: 2¹⁰ = 1024 ✓` ] },
+
+{ t:'NT', skill:'NT.units', q:`What is the units digit of 3<sup>2025</sup> ?`,
+  c:['1','3','5','7','9'], a:1,
+  h:[`Write out the cycle: 3, 9, 27 → 7, 81 → 1, 243 → 3, …`,
+     `The cycle 3, 9, 7, 1 has length 4. Find 2025 ÷ 4's remainder.`],
+  steps:[
+   `① Cycle for 3: 3, 9, 7, 1 (length 4).`,
+   `② 2025 ÷ 4 = 506 remainder 1 (since 4 × 506 = 2024).`,
+   `③ Remainder 1 → 1st digit → <b>3</b>.` ] },
+
+{ t:'NT', skill:'NT.units', q:`What is the units digit of 4<sup>2027</sup> ?`,
+  c:['0','2','4','6','8'], a:2,
+  h:[`Powers of 4: 4, 16, 64, 256, … What are their last digits?`,
+     `The cycle is 4, 6 (length 2): odd exponents end in 4, even exponents end in 6.`],
+  steps:[
+   `4¹ = 4, 4² = 16, 4³ = 64, 4⁴ = 256 → last digits 4, 6, 4, 6, …`,
+   `The cycle 4, 6 has length 2.`,
+   `2027 is odd → 1st digit of the cycle → <b>4</b>.` ] },
+
+{ t:'NT', skill:'NT.units', q:`What is the units digit of 7<sup>4</sup> + 8<sup>4</sup> ?`,
+  c:['1','3','5','7','9'], a:3,
+  h:[`Find each units digit separately, then add them. Cycle of 7: 7, 9, 3, 1. Cycle of 8: 8, 4, 2, 6.`,
+     `Exponent 4 → remainder 0 → the LAST digit of each cycle.`],
+  steps:[
+   `7⁴: cycle 7, 9, 3, 1. Exponent 4 = 4 × 1 remainder 0 → last in cycle → 1.`,
+   `8⁴: cycle 8, 4, 2, 6. Remainder 0 → last in cycle → 6.`,
+   `Add the units digits: 1 + 6 = 7 → units digit <b>7</b>.`,
+   `Check: 7⁴ = 2401 and 8⁴ = 4096; 2401 + 4096 = 6497 ✓` ] },
+
+{ t:'NT', skill:'NT.units', q:`What is the units digit of 1! + 2! + 3! + … + 50! ?  (n! = 1 × 2 × 3 × … × n)`,
+  c:['0','1','2','3','4'], a:3,
+  h:[`5! = 120 ends in 0. What about 6!, 7!, …? (They all contain 5! as a factor.)`,
+     `Only 1! + 2! + 3! + 4! matter: 1 + 2 + 6 + 24.`],
+  steps:[
+   `5! = 120 ends in 0. Every later factorial is 5! times more numbers, so it ends in 0 too.`,
+   `So only 1! + 2! + 3! + 4! affect the units digit.`,
+   `1 + 2 + 6 + 24 = 33.`,
+   `Units digit: <b>3</b>.` ] },
+
+{ t:'NT', skill:'NT.units', q:`What is the units digit of 2<sup>2026</sup> × 5<sup>2025</sup> ?`,
+  c:['0','2','4','5','8'], a:0,
+  h:[`2 × 5 = 10. Can you pair up 2s with 5s?`,
+     `2²⁰²⁶ × 5²⁰²⁵ = 2 × (2 × 5)²⁰²⁵ = 2 × 10²⁰²⁵.`],
+  steps:[
+   `Split off one 2: 2²⁰²⁶ = 2 × 2²⁰²⁵.`,
+   `Pair the rest with the 5s: 2²⁰²⁵ × 5²⁰²⁵ = 10²⁰²⁵.`,
+   `So the number is 2 × 10²⁰²⁵ = 2000…0 (a 2 followed by 2025 zeros).`,
+   `Its units digit is <b>0</b>.`,
+   `Another way: 2²⁰²⁶ ends in 4 (cycle 2, 4, 8, 6; 2026 leaves remainder 2) and 5²⁰²⁵ ends in 5. 4 × 5 = 20 → 0 ✓` ] },
+
+{ t:'NT', skill:'NT.units', q:`What is the units digit of 17<sup>17</sup> ?`,
+  c:['0','1','3','7','9'], a:3,
+  h:[`Only the last digit of the base matters: 17 behaves like 7. Cycle of 7: 7, 9, 3, 1.`,
+     `17 ÷ 4 = 4 remainder 1. Which digit is 1st in the cycle?`],
+  steps:[
+   `The base 17 ends in 7, so use the cycle for 7: 7, 9, 3, 1.`,
+   `Divide the exponent by 4: 17 ÷ 4 = 4 remainder 1.`,
+   `Remainder 1 → 1st digit → <b>7</b>.` ] }
+];
+
+[0,2,2,4,3,5,5,4].forEach((r, i) => { Q[i].ref = r; });   // which lesson card each problem uses
+
+registerSet({
+  id: '2026-12-03-units', kind: 'practice', limitMin: 40, color: '#2f8f6f',
+  titleText: 'Day 4: Units Digits & Cycles', title: '🔚 Day 4: Units Digits &amp; Cycles',
+  limitNote: 'Time to wrap up today\'s quest.',
+  intro: `<p class="big">Week 1 · Number Theory · Day 4. Read the lesson (about 8 min), then beat 8 problems. Goal: every units-digit problem in under 1 minute! ⚡</p>`,
+  lessonCards, topics: TOPIC, questions: Q
+});
+})();
