@@ -779,7 +779,7 @@
   }
 
   // ---------------------------------------------------------------- what's on screen, for the 🦉 Coach tutor (tutor.js)
-  function tutorContext() {
+  function tutorContext(withKey = true) {   // withKey=false: safe to show the student (no answer key)
     if (!SET || !S) return '';
     const strip = h => String(h || '').replace(/<br\s*\/?>/gi, '\n')
       .replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)')
@@ -796,7 +796,7 @@
         const st = S.lesson.checks[S.lesson.card] || {};
         s += `\nCheck question: ${strip(c.check.q)}  Choices: ${opts(c.check.c)}.`;
         s += st.ok ? ' He already answered it correctly.' : ` Not answered correctly yet${st.wrong && st.wrong.length ? ' (wrong picks: ' + st.wrong.map(i => LET[i]).join(', ') + ')' : ''}.`;
-        s += `\n[For Coach only, do not reveal: correct choice (${LET[c.check.a]}). Why: ${strip(c.check.why)}]`;
+        if (withKey) s += `\n[For Coach only, do not reveal: correct choice (${LET[c.check.a]}). Why: ${strip(c.check.why)}]`;
       }
       return s;
     }
@@ -811,13 +811,13 @@
       if (card) s += `\nRelated lesson card: "${strip(card.title)}".`;
       s += r.solved ? `\nHe has SOLVED it (answer ${LET[p.a]}).`
         : `\nNot solved yet. Wrong picks so far: ${r.wrong.map(k => LET[k]).join(', ') || 'none'}. Hints opened: ${Math.min(r.hints, 2)}${r.hints >= 3 ? ', and he opened the step-by-step solution' : ''}.`;
-      if (p.a !== null && p.a !== undefined) s += `\n[For Coach only, do not reveal unless the rules allow: correct choice (${LET[p.a]}). Official steps: ${(p.steps || []).map(strip).join(' | ').slice(0, 1500)}]`;
+      if (withKey && p.a !== null && p.a !== undefined) s += `\n[For Coach only, do not reveal unless the rules allow: correct choice (${LET[p.a]}). Official steps: ${(p.steps || []).map(strip).join(' | ').slice(0, 1500)}]`;
       return s;
     }
     if ($('results').classList.contains('on')) return s + ' Screen: results page after finishing the quest. ' + summary().headline;
     return s + ' Screen: the quest start page.';
   }
-  window.MQ = { context: tutorContext, setId: () => SET && SET.id, qIndex: () => S ? S.cur + 1 : '',
+  window.MQ = { context: tutorContext, contextPublic: () => tutorContext(false), setId: () => SET && SET.id, qIndex: () => S ? S.cur + 1 : '',
                 testRunning: () => !!(SET && TEST && S && !S.finished) };
 
   // exposed for automated testing only
