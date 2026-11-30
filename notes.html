@@ -49,13 +49,15 @@ window.fr = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span
         if (prev && prev.lessonCards) h += `<div class="focus" style="border-color:#4c86e0;background:#f1f6ff"><b>🧠 Warm-up first:</b> today's quest starts with questions from yesterday (<b>${prev.titleText}</b>). Quickly remind yourself: ${prev.lessonCards.map(c => c.title.replace(/^\d+\.\s*/, '')).join(' · ')}.</div>`;
         cards.forEach((c, i) => {
           h += `<div class="card"><h2>${c.title}</h2>${c.html}
-            <div class="notes"><b>✍️ My notes (in my own words):</b><div class="line"></div><div class="line"></div></div>`;
+            ${c.ask ? `<div class="notes"><b>✍️ Explain it in your own words:</b> ${c.ask.q}<div class="line"></div><div class="line"></div><div class="line"></div></div>`
+                    : `<div class="notes"><b>✍️ My notes (in my own words):</b><div class="line"></div><div class="line"></div></div>`}`;
           if (c.check) h += `<div class="check"><b>✋ Check ${i + 1}:</b> ${c.check.q}<div class="opts">${c.check.c.map((t, k) => `<span>(${L[k]}) ${t}</span>`).join('')}</div>My answer: ______</div>`;
           h += `</div>`;
         });
         h += `<div class="card"><h2>📝 Explain it back</h2><p>Without looking, write the 2–3 most important ideas from today, as if you were teaching a friend:</p>
           <div class="notes"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div></div>`;
         h += `<div class="key"><h2>🔑 Answer key for the checks</h2><ol>${cards.filter(c => c.check).map(c => `<li><b>(${L[c.check.a]}) ${c.check.c[c.check.a]}</b>: ${c.check.why}</li>`).join('')}</ol>
+          ${cards.some(c => c.ask) ? `<h2>💡 Coach's versions of the "explain it" answers</h2><p class="sub">Write yours first, then compare. Your words can be different; what matters is the main idea.</p><ol>${cards.filter(c => c.ask).map(c => `<li><b>${c.ask.q}</b><br>${c.ask.model}</li>`).join('')}</ol>` : ''}
           <p class="sub">Then go to the website and beat today's ${set.questions.length} problems. Each problem shows which idea above it uses. 💪</p></div>`;
       } else {
         h += `<div class="focus"><b>🎯 Today:</b> ${set.titleText}. ${set.mode === 'test' ? 'A real test under test conditions: 40 minutes, no calculator, answer every question.' : 'Mixed review of this week\'s ideas. For each problem, first name the skill, then use its method.'}</div>`;
