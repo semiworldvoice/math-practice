@@ -10,7 +10,7 @@
 <div class="wrap">
   <div class="card">
     <h1>🧮 Math Quest: Road to AMC 8</h1>
-    <p class="big" id="greeting">Tap today's quest to start. About 40 minutes a day. You've got this! 💪</p>
+    <p class="big" id="greeting">Tap today's quest to start. You've got this! 💪</p>
     <div id="profile"></div>
     <div class="actions"><a class="btn ghost" href="map.html">🗺 My skill map &amp; badges</a></div>
   </div>
@@ -86,7 +86,7 @@
       <td><a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 PDF</a></td></tr>`).join('')}</table></div>`;
   document.getElementById('list').innerHTML = html;
   if (unlockAll) document.getElementById('greeting').textContent = '👀 Parent preview: everything is unlocked, including the real tests.';
-  else document.getElementById('greeting').innerHTML = 'Today\'s quest is highlighted. About 40 minutes a day. <b>Every lesson is open</b>, so explore ahead whenever you\'re curious! 💪';
+  else document.getElementById('greeting').innerHTML = 'Today\'s quest is highlighted. <b>Every lesson is open</b>, so explore ahead whenever you\'re curious! 💪';
 
   const box = AMC.getBox().length;
   if (box) {
