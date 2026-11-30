@@ -138,7 +138,7 @@ const Q = [
 [1,2,2,4,3,5,0,2].forEach((r, i) => { Q[i].ref = r; });   // which lesson card each problem uses
 
 registerSet({
-  id: '2026-12-02-remainders', kind: 'practice', limitMin: 40, color: '#2f8f6f',
+  id: '2026-12-02-remainders', kind: 'practice', warmupFrom: '2026-12-01-divisors', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 3: Remainders & Patterns', title: '🔁 Day 3: Remainders &amp; Patterns',
   limitNote: 'Time to wrap up today\'s quest.',
   intro: `<p class="big">Week 1 · Number Theory · Day 3. Read the lesson (about 8 min), then beat 8 problems. Reopen the lesson any time with 📘.</p>`,
