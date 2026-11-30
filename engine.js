@@ -1,0 +1,692 @@
+// engine.js: interactive problem-set player (v2: game layer, topic map, anti-guessing, real-test mode).
+// play.html?set=<id> loads sets/<id>.js, which calls registerSet({...}).
+//
+// Question fields: t (report topic key), skill ('NT.units'…), q (HTML), c (5 choices), a (0–4, or null if unknown),
+//   h ([hint1, hint2], optional), steps ([...], optional), real ({label, url}, optional: links to the real problem).
+// Set fields: id, kind ('practice'|'amc8'|'amc10'|'mock'), mode ('learn' default | 'test'), limitMin, color,
+//   titleText, title, intro (start screen), lesson (HTML, re-openable from the 📘 button), topics {key:name}, questions.
+(function () {
+  const LET = ['A', 'B', 'C', 'D', 'E'];
+  const $ = id => document.getElementById(id);
+  const setId = new URLSearchParams(location.search).get('set') || '';
+  let SET, Q, KEY, LIMIT, S, P, msg = '', paused = false, TEST = false;
+  const stepShown = {};
+  let nudged = {};
+
+  function fail(text) {
+    document.querySelector('.wrap').innerHTML =
+      `<div class="card"><h2>😕 ${text}</h2><p><a href="index.html">← Back to all sets</a></p></div>`;
+  }
+  window.registerSet = function (set) { SET = set; init(); };
+
+  if (!/^[a-z0-9-]+$/.test(setId)) { fail('No problem set was chosen.'); return; }
+  const loadScript = (id, onerror) => {
+    const tag = document.createElement('script');
+    tag.src = 'sets/' + id + '.js?v=' + (window.SITE_VERSION || '1');
+    tag.onerror = onerror; document.head.appendChild(tag); return tag;
+  };
+  if (setId === 'review') buildReview();
+  else loadScript(setId, () => fail('That problem set was not found.'));
+
+  // ---------------------------------------------------------------- Review Quest: spaced repetition of missed problems
+  function buildReview() {
+    const prof = AMC.getProfile(), today = AMC.today(), pk = 'amcprep_review_picks_' + today;
+    let picks = null; try { picks = JSON.parse(localStorage.getItem(pk)); } catch (e) {}
+    if (!picks) {
+      picks = AMC.reviewDue(prof).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 8).map(r => ({ set: r.set, i: r.i }));
+      if (picks.length) localStorage.setItem(pk, JSON.stringify(picks));
+    }
+    if (!picks.length) { fail('🎉 No review problems are due today. Come back tomorrow!'); return; }
+    const ids = [...new Set(picks.map(p => p.set))], loaded = {};
+    let pending = ids.length;
+    window.registerSet = s => { loaded[s.id] = s; };
+    const done = () => {
+      if (--pending > 0) return;
+      const topics = {}, qs = [];
+      picks.forEach(p => {
+        const src = loaded[p.set]; if (!src || !src.questions[p.i]) return;
+        Object.assign(topics, src.topics);
+        const q = Object.assign({}, src.questions[p.i], { reviewKey: p.set + '#' + p.i, origin: src.titleText });
+        if (q.ref !== undefined && src.lessonCards) q.card = src.lessonCards[q.ref];
+        q.q = `<div class="small">🔁 From: ${src.titleText}, problem ${p.i + 1}</div>` + (q.q || '');
+        qs.push(q);
+      });
+      if (!qs.length) { fail('Review problems could not be loaded.'); return; }
+      SET = { id: 'review-' + today, kind: 'review', limitMin: 30, color: '#6a3fd8', review: true,
+        titleText: 'Review Quest ' + today, title: '🔁 Review Quest',
+        limitNote: 'Time to wrap up the review.',
+        intro: `<p class="big">These are problems you missed a few days ago. Solving them again <b>days later</b> is how your brain locks the idea in (scientists call it <i>spaced repetition</i>). 🧠</p>
+          <ul class="big"><li>First-try solve → the problem is <b>cleared</b> from your review list. ✅</li><li>Miss it again → it comes back in 3 days. No stress, that's how learning works!</li>
+          <li>Each one has a 📘 button to re-read its lesson card.</li></ul>`,
+        topics, questions: qs };
+      init();
+    };
+    ids.forEach(id => { const t = loadScript(id, done); t.onload = done; });
+  }
+  function scheduleReview(i, st) {
+    const p = Q[i], today = AMC.today();
+    P.review = P.review || [];
+    if (SET.review) {
+      const [sid, idx] = p.reviewKey.split('#'), k = P.review.findIndex(r => r.set === sid && r.i === +idx);
+      if (k < 0) return;
+      if (st === 'solo') P.review.splice(k, 1);
+      else { P.review[k].due = AMC.addDays(today, 3); P.review[k].tries = (P.review[k].tries || 0) + 1; }
+    } else if (st !== 'solo' && !P.review.some(r => r.set === SET.id && r.i === i)) {
+      P.review.push({ set: SET.id, i, skill: p.skill || '', due: AMC.addDays(today, 2), tries: 0 });
+    }
+  }
+
+  // ---------------------------------------------------------------- state
+  function fresh() {
+    return { cur: 0, elapsed: 0, warned: false, sound: true, started: false, finished: false, sent: false, awarded: false,
+             combo: 0, bestCombo: 0, fastSolos: 0, xpEarned: 0, newBadges: [],
+             replay: !!(P.completed && P.completed[SET.id]),   // replays earn 25% XP and don't change mastery
+             lesson: { card: 0, checks: {}, done: false }, bossDmg: 0,
+             uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+             q: Q.map(() => ({ wrong: [], hints: 0, solved: false, time: 0, solvedAt: null, seen: false, late: false,
+                               first: null, answer: null, testWrong: false, xp: 0, scored: false })) };
+  }
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY)); return (s && s.q && s.q.length === Q.length) ? s : null; }
+    catch (e) { return null; }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  const graded = () => Q.every(q => q.a !== null && q.a !== undefined);
+
+  function status(i) {
+    const r = S.q[i];
+    if (TEST && !S.finished) return r.answer !== null ? 'answered' : (r.seen ? 'skipped' : 'new');
+    if (r.solved) {
+      if (r.hints >= 3) return 'shown';
+      if (r.hints > 0) return 'hint';
+      return r.wrong.length ? 'second' : 'solo';
+    }
+    if (r.hints >= 3) return 'shown-open';
+    if (r.testWrong) return 'twrong';
+    if (TEST && S.finished) return r.answer !== null ? 'answered' : 'blank';
+    return r.seen ? 'skipped' : 'new';
+  }
+  const STARVAL = { solo: 3, second: 2, hint: 2, shown: 1 };
+  const LABEL = { solo: '✅ Alone, 1st try', second: '🔁 After retry', hint: '💡 With hint', shown: '📖 Needed solution',
+                  'shown-open': '📖 Saw solution (unfinished)', skipped: '⏭ Skipped', new: '— Not reached',
+                  twrong: '❌ Wrong on the test', blank: '⬜ Left blank', answered: '✏️ Answered (not graded yet)' };
+  const stars = i => S.q[i].late ? 0 : (STARVAL[status(i)] || 0);
+  const totalStars = () => Q.reduce((s, _, i) => s + stars(i), 0);
+  const independent = i => status(i) === 'solo' && !S.q[i].late;
+  function amcPoints(i) {   // AMC 10 estimate: 6 correct, 0 wrong guess, 1.5 blank-equivalent
+    const r = S.q[i];
+    if (independent(i) && r.solvedAt <= LIMIT) return 6;
+    if (r.first === 'answer' && r.wrong.length > 0 && !r.late && (r.solvedAt === null || r.solvedAt <= LIMIT)) return 0;
+    return 1.5;
+  }
+
+  // ---------------------------------------------------------------- game layer
+  const XP = { solo: 20, second: 10, hint: 8, shown: 5 };
+  function gainXP(n, why) {
+    if (n <= 0) return;
+    const before = AMC.levelFor(P.xp);
+    P.xp += n; S.xpEarned += n;
+    const after = AMC.levelFor(P.xp);
+    AMC.saveProfile(P);
+    floatXP('+' + n + ' XP' + (why ? ' ' + why : ''));
+    if (after > before) { toast(`⬆️ LEVEL UP! Level ${after}: ${AMC.levelName(after)}`, 'level'); tone(523, .15); tone(659, .15, .12); tone(784, .15, .24); tone(1047, .4, .36); confetti(40); }
+    renderHUD();
+  }
+  function badge(id) {
+    if (AMC.award(P, id, S.newBadges)) {
+      AMC.saveProfile(P); const b = AMC.BADGES[id];
+      toast(`🏅 Badge unlocked: ${b.icon} ${b.name}`, 'badge'); tone(880, .2); tone(1320, .3, .15);
+    }
+  }
+  function scoreFor(st) { return st === 'solo' ? 1 : (st === 'second' || st === 'hint') ? 0.5 : 0; }
+
+  // called once when question i is resolved (solved, or graded on a test)
+  function resolve(i) {
+    const r = S.q[i], p = Q[i];
+    if (r.scored || r.late) return;
+    r.scored = true;
+    const st = status(i);
+    if (!S.replay) {
+      AMC.recordSkill(P, p.skill, scoreFor(st));
+      if (AMC.masteryLevel(P.skills[p.skill]) === 4) badge('mastered');
+    }
+    let xp = XP[st] || 0;
+    if (st === 'solo') {
+      S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo);
+      if (r.time < 60) { S.fastSolos++; if (!TEST) xp += 5; }
+      if (S.combo >= 2 && !TEST) xp += Math.min(S.combo, 5) * 2;
+      badge('first_solo');
+      if (S.combo >= 5) badge('combo5');
+      if (S.fastSolos >= 3) badge('lightning');
+    } else S.combo = 0;
+    if (st === 'hint' && r.wrong.length >= 2) badge('comeback');
+    if (!S.replay) scheduleReview(i, st);
+    if (S.replay) xp = Math.ceil(xp / 4);
+    r.xp = xp; AMC.saveProfile(P);
+    if (!TEST) gainXP(xp, S.combo >= 2 ? `· 🔥 Combo ×${S.combo}` : '');
+    if (!TEST) hitBoss(st);
+  }
+
+  // ---------------------------------------------------------------- sound, confetti, toasts
+  let actx = null;
+  function tone(f, d, delay = 0) {
+    if (!S || !S.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d);
+    } catch (e) {}
+  }
+  function confetti(n) {
+    const em = ['🎉', '⭐', '✨', '🎊', '💫', '🌟'];
+    for (let k = 0; k < n; k++) {
+      const s = document.createElement('span');
+      s.className = 'confetti'; s.textContent = em[k % em.length];
+      s.style.left = Math.random() * 100 + 'vw'; s.style.animationDelay = Math.random() * 0.4 + 's';
+      document.body.appendChild(s); setTimeout(() => s.remove(), 2300);
+    }
+  }
+  function toast(text, kind) {
+    const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = text;
+    $('toasts').appendChild(t); setTimeout(() => t.classList.add('out'), 3200); setTimeout(() => t.remove(), 3800);
+  }
+  function floatXP(text) {
+    const f = document.createElement('div'); f.className = 'floatxp'; f.textContent = text;
+    $('hud').appendChild(f); setTimeout(() => f.remove(), 1600);
+  }
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const PRAISE_SOLO = ['🎉 Awesome! First try!', '🌟 Nailed it!', '💪 Perfect, all by yourself!', '🚀 Boom! Right on!', '🧠 Brilliant thinking!'];
+  const PRAISE_RETRY = ['✅ You got it! Not giving up is how you get good.', '✅ Yes! Nice comeback!', '✅ Correct! That second try was smart.'];
+  const PRAISE_HINT = ['✅ Correct! You used the hint like a pro.', '✅ You figured it out! Hints are tools, and you used them well.'];
+  const PRAISE_SHOWN = ['✅ Now you know this trick. It can show up on the real test!', '✅ Got it! Read the steps once more so it sticks.'];
+  const ENCOURAGE = ['🤔 Not quite, and that\'s okay! Think again before the next pick.', '🙂 Close call! Pick again, or tap 💡 for a hint.', '🔍 Not that one. Want a hint?'];
+
+  // ---------------------------------------------------------------- rendering
+  function show(id) { ['start', 'lesson', 'quiz', 'results'].forEach(s => $(s).classList.toggle('on', s === id)); window.scrollTo(0, 0); }
+
+  // ---------------------------------------------------------------- lesson cards (Khan-style: explain → example → check)
+  const CARDS = () => SET.lessonCards || [];
+  function startLesson() { S.started = true; show('lesson'); renderCard(); }
+  function renderCard() {
+    const cards = CARDS(), k = S.lesson.card, c = cards[k];
+    $('lessonProg').textContent = `📘 Lesson · card ${k + 1} of ${cards.length}`;
+    $('lessonBar').style.width = Math.round(100 * (k + 1) / cards.length) + '%';
+    $('cardTitle').innerHTML = c.title;
+    $('cardBody').innerHTML = c.html;
+    const st = S.lesson.checks[k] || (S.lesson.checks[k] = { wrong: [], ok: false });
+    if (c.check) {
+      const ch = c.check;
+      $('cardCheck').innerHTML = `<div class="checkbox"><b>✋ Your turn:</b> ${ch.q}
+        <div class="choices">${ch.c.map((t, i) => `<button class="choice ${st.wrong.includes(i) ? 'wrong' : ''} ${st.ok && i === ch.a ? 'right' : ''}" data-i="${i}" ${st.ok || st.wrong.includes(i) ? 'disabled' : ''}><b>(${LET[i]})</b>${t}</button>`).join('')}</div>
+        <div class="feedback" id="cardFb">${st.ok ? '✅ ' + ch.why : st.wrong.length ? '🤔 Not quite. ' + (ch.hint || 'Re-read the card above, then try again.') : ''}</div></div>`;
+      $('cardCheck').querySelectorAll('.choice').forEach(b => b.onclick = () => cardChoose(+b.dataset.i));
+    } else $('cardCheck').innerHTML = '';
+    $('cardNext').disabled = !!(c.check && !st.ok);
+    $('cardNext').textContent = k === cards.length - 1 ? '🎓 Finish lesson → start the quest' : 'Next →';
+    $('cardBack').style.visibility = k === 0 ? 'hidden' : 'visible';
+    $('lessonSkip').style.display = (S.lesson.done || S.replay) ? '' : 'none';
+    renderHUD(); save();
+  }
+  function cardChoose(i) {
+    const k = S.lesson.card, ch = CARDS()[k].check, st = S.lesson.checks[k];
+    if (st.ok || st.wrong.includes(i)) return;
+    if (i === ch.a) {
+      st.ok = true; tone(660, .12); tone(880, .2, .1); confetti(8);
+      if (!S.replay) gainXP(st.wrong.length ? 2 : 5, '· check');
+    } else { st.wrong.push(i); tone(392, .15); }
+    renderCard();
+  }
+  function cardNext() {
+    const cards = CARDS();
+    if (S.lesson.card < cards.length - 1) { S.lesson.card++; renderCard(); return; }
+    if (!S.lesson.done) {
+      S.lesson.done = true;
+      if (!S.replay) { gainXP(20, '· lesson complete'); P.lessons = (P.lessons || 0) + 1; AMC.saveProfile(P); if (P.lessons >= 3) badge('scholar'); }
+    }
+    save(); show('quiz'); go(S.cur);
+  }
+
+  // ---------------------------------------------------------------- boss battle
+  const bossMax = () => 2 * Q.length;
+  function renderBoss() {
+    if (!SET.boss) return;
+    const hp = Math.max(0, bossMax() - S.bossDmg);
+    $('bossBox').style.display = 'flex';
+    $('bossIcon').textContent = SET.boss.icon || '🐉';
+    $('bossName').textContent = hp > 0 ? SET.boss.name : `${SET.boss.name}: DEFEATED! 🏆`;
+    $('bossHP').style.width = Math.round(100 * hp / bossMax()) + '%';
+    $('bossHPText').textContent = `HP ${hp}/${bossMax()}`;
+    $('bossIcon').classList.toggle('bossdead', hp === 0);
+  }
+  function hitBoss(st) {
+    if (!SET.boss) return;
+    const before = bossMax() - S.bossDmg, dmg = st === 'solo' ? 3 : (st === 'second' || st === 'hint') ? 2 : 1;
+    S.bossDmg += dmg;
+    const icon = $('bossIcon'); icon.classList.remove('hit'); void icon.offsetWidth; icon.classList.add('hit');
+    floatXP(`💥 −${dmg} HP`);
+    if (before > 0 && bossMax() - S.bossDmg <= 0) {
+      toast(`🏆 You defeated the ${SET.boss.name}!`, 'level'); confetti(50); tone(392, .2); tone(523, .2, .15); tone(784, .5, .3);
+      badge('boss_slayer');
+    }
+    renderBoss();
+  }
+  function fmt(sec) { const m = Math.floor(sec / 60), s = sec % 60; return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0'); }
+
+  function renderHUD() {
+    const lp = AMC.levelProgress(P.xp);
+    $('hudLevel').textContent = `Lv ${lp.L}`;
+    $('hudBar').style.width = lp.pct + '%';
+    $('hudXP').textContent = `${P.xp} XP`;
+    $('hudStreak').textContent = `🔥 ${P.streak}`;
+    $('hudCombo').textContent = S && S.combo >= 2 && !TEST ? `Combo ×${S.combo}` : '';
+  }
+  function renderDots() {
+    $('dots').innerHTML = Q.map((_, i) => {
+      const st = status(i).replace('-open', '');
+      return `<div class="dot ${st} ${i === S.cur ? 'cur' : ''}" data-i="${i}" title="Question ${i + 1}">${i + 1}</div>`;
+    }).join('');
+    $('dots').querySelectorAll('.dot').forEach(d => d.onclick = () => go(+d.dataset.i));
+    $('starsPill').textContent = TEST && !S.finished ? `✏️ ${S.q.filter(r => r.answer !== null).length}/${Q.length}` : '⭐ ' + totalStars();
+  }
+  function skillBox(p, open) {
+    const s = skillInfo(p.skill); if (!s) return '';
+    const ml = AMC.MASTERY[AMC.masteryLevel(P.skills[p.skill])];
+    const card = p.card || ((p.ref !== undefined && CARDS()[p.ref]) ? CARDS()[p.ref] : null);
+    return `<div class="skillbox"><b>🗺 Where this belongs:</b> ${s.icon} ${s.topicName} › <b>${s.name}</b>
+      <span class="small">(${s.amc}) · your level: ${ml.icon} ${ml.label}</span>
+      ${open ? `<div class="idea">🔑 <b>Key idea:</b> ${s.idea}</div>` : ''}
+      ${card ? `<button class="btn ghost reviewbtn" data-ref="${p.ref}">📘 Review the lesson card: ${card.title.replace(/<[^>]+>/g, '')}</button>` : ''}</div>`;
+  }
+  function questionHTML(p) {
+    let html = '';
+    if (p.real) html += `<div class="realtag">🏆 Real AMC problem: <a href="${p.real.url}" target="_blank" rel="noopener">Open ${p.real.label} ↗</a>
+      <div class="small">It opens in a new tab. Solve it there, then come back and tap your answer.</div></div>`;
+    return html + (p.q || '');
+  }
+
+  function render() {
+    const i = S.cur, p = Q[i], r = S.q[i];
+    r.seen = true;
+    $('qnum').textContent = `Question ${i + 1} of ${Q.length}`;
+    $('qtext').innerHTML = questionHTML(p);
+    const review = TEST && S.finished;
+    const locked = !TEST && !r.solved && r.wrong.length >= 2 && r.hints === 0 && hasHints(p);
+    $('choices').innerHTML = p.c.map((c, k) => {
+      let cls = 'choice';
+      if (TEST && !S.finished) { if (r.answer === k) cls += ' picked'; }
+      else {
+        if (r.wrong.includes(k)) cls += ' wrong';
+        if (r.solved && k === p.a) cls += ' right';
+      }
+      const dis = (!TEST || S.finished) && (r.solved || r.wrong.includes(k) || locked) ? 'disabled' : '';
+      const mark = (!TEST || S.finished) ? (r.wrong.includes(k) ? ' ✗' : (r.solved && k === p.a ? ' ✓' : '')) : '';
+      return `<button class="${cls}" data-k="${k}" ${dis}><b>(${LET[k]})</b>${c}${mark}</button>`;
+    }).join('');
+    $('choices').querySelectorAll('.choice').forEach(b => b.onclick = () => choose(+b.dataset.k));
+
+    // help area: hints, key idea, steps
+    let help = '';
+    const learning = !TEST || S.finished;
+    if (learning) {
+      if (r.hints >= 1 || r.wrong.length >= 2 || r.solved) help += skillBox(p, r.hints >= 1 || r.wrong.length >= 2);
+      if (r.hints >= 1 && p.h) help += `<div class="hintbox"><b>💡 Hint 1:</b> ${p.h[0]}</div>`;
+      if (r.hints >= 2 && p.h) help += `<div class="hintbox"><b>💡 Hint 2:</b> ${p.h[1]}</div>`;
+      const steps = p.steps || [];
+      const nShow = r.solved ? steps.length : Math.min(steps.length, stepShown[i] || 1);
+      if ((r.hints >= 3 || r.solved) && steps.length) {
+        help += `<div class="solbox"><b>📖 Step by step:</b><ol class="steps">${steps.slice(0, nShow).map(x => `<li>${x}</li>`).join('')}</ol>`;
+        if (nShow < steps.length) help += `<div class="actions" style="margin-top:6px"><button class="btn ghost" id="stepBtn">Show next step ▸</button><button class="btn ghost" id="allStepsBtn">Show all steps</button></div>`;
+        if (r.solved) help += `<div class="answer">✅ Answer: <b>(${LET[p.a]}) ${p.c[p.a]}</b></div>`;
+        help += `</div>`;
+      }
+      if (p.real && (r.solved || r.hints >= 3 || review))
+        help += `<div class="solbox">📖 Full solutions (several methods): <a href="${p.real.url}#Solution" target="_blank" rel="noopener">${p.real.label} solutions ↗</a></div>`;
+      $('help').innerHTML = help;
+      $('help').querySelectorAll('.reviewbtn').forEach(b => b.onclick = () => openLesson(p.card || +b.dataset.ref));
+      if ($('stepBtn')) {
+        $('stepBtn').onclick = () => { stepShown[i] = nShow + 1; render(); };
+        $('allStepsBtn').onclick = () => { stepShown[i] = steps.length; render(); };
+      }
+      let fb = msg;
+      if (!fb && locked) fb = '🧠 Two misses. Guessing won\'t crack this one. Read the 💡 hint, then try again!';
+      if (!fb && r.hints >= 3 && !r.solved && steps.length) fb = nShow < steps.length
+        ? '👇 Read one step at a time. Can you finish it yourself before showing the next step?'
+        : '👆 Now you know how. Tap the right answer to lock it in!';
+      if (!fb && review && r.testWrong && !r.solved) fb = `❌ On the test you picked (${LET[r.answer]}). Try again for practice (no test points), or open the hint/solution.`;
+      if (!fb && review && r.answer === null && !r.solved && p.a !== null) fb = '⬜ You left this blank. Try it now for practice!';
+      $('feedback').innerHTML = fb;
+    } else {
+      $('help').innerHTML = '';
+      $('feedback').innerHTML = r.answer !== null ? `✏️ Answer saved: (${LET[r.answer]}). You can change it any time before you finish.` : '';
+    }
+
+    const hb = $('hintBtn');
+    const canHint = learning && !r.solved && r.hints < 3 && (hasHints(p) || p.real);
+    hb.style.display = canHint ? '' : 'none';
+    hb.textContent = !hasHints(p) ? '📖 See the solution ↗' : r.hints === 0 ? '💡 Hint' : r.hints === 1 ? '💡 Another hint' : '📖 Show me how';
+    hb.classList.toggle('pulse', locked);
+    $('skipBtn').style.display = (!TEST && r.solved) ? 'none' : '';
+    $('skipBtn').textContent = TEST && !S.finished ? 'Next →' : 'Skip for now →';
+    $('nextBtn').style.display = (!TEST && r.solved) || (review && r.solved) ? '' : 'none';
+    $('lessonBtn').style.display = (SET.lesson || CARDS().length) ? '' : 'none';
+    renderBoss();
+    $('reviewBanner').style.display = S.finished ? 'block' : 'none';
+    $('limitBanner').style.display = (!S.finished && S.warned) ? 'block' : 'none';
+    $('finishBtn').textContent = S.finished ? '📋 Back to results' : (TEST ? '🏁 Finish the test' : '🏁 I\'m done, show results');
+    $('soundBtn').textContent = S.sound ? '🔊' : '🔇';
+    $('clock').textContent = fmt(S.elapsed);
+    renderDots(); renderHUD();
+    save();
+  }
+  const hasHints = p => Array.isArray(p.h) && p.h.length >= 2;
+
+  // ---------------------------------------------------------------- actions
+  function choose(k) {
+    const i = S.cur, p = Q[i], r = S.q[i];
+    if (TEST && !S.finished) {           // test: just record (can change), no feedback
+      r.answer = (r.answer === k) ? null : k;
+      if (!r.first) r.first = 'answer';
+      tone(600, .06); render(); return;
+    }
+    if (r.solved || r.wrong.includes(k)) return;
+    if (r.wrong.length >= 2 && r.hints === 0 && hasHints(p)) { render(); return; }   // anti-guess lock
+    if (p.a === null || p.a === undefined) return;
+    if (!r.first) r.first = 'answer';
+    if (k === p.a) {
+      r.solved = true; r.solvedAt = S.elapsed; r.late = S.finished;
+      const st = status(i);
+      msg = st === 'solo' ? pick(PRAISE_SOLO) : st === 'second' ? pick(PRAISE_RETRY) : st === 'hint' ? pick(PRAISE_HINT) : pick(PRAISE_SHOWN);
+      if (!r.late) msg += ' ' + '⭐'.repeat(stars(i));
+      tone(660, 0.15); tone(880, 0.3, 0.13); if (st === 'solo') tone(1175, 0.35, 0.26);
+      confetti(st === 'solo' ? 30 : 12);
+      resolve(i);
+    } else {
+      r.wrong.push(k);
+      msg = pick(ENCOURAGE);
+      if (r.wrong.length >= 2 && r.hints === 0 && hasHints(p)) msg = '';
+      tone(392, 0.18);
+    }
+    render();
+  }
+  function hint() {
+    const i = S.cur, p = Q[i], r = S.q[i];
+    if (r.solved || r.hints >= 3) return;
+    if (!r.first) r.first = 'hint';
+    if (!hasHints(p) && p.real) { r.hints = 3; window.open(p.real.url + '#Solution', '_blank', 'noopener'); render(); return; }
+    r.hints++; msg = ''; tone(523, 0.12);
+    render();
+  }
+  function nextOpen(from) {
+    for (let d = 1; d <= Q.length; d++) {
+      const j = (from + d) % Q.length;
+      if (TEST && !S.finished) { if (j !== from) return j; continue; }
+      if (!S.q[j].solved) return j;
+    }
+    return -1;
+  }
+  function go(i) { S.cur = i; msg = ''; render(); }
+  function next() {
+    if (TEST && !S.finished) { go((S.cur + 1) % Q.length); return; }
+    const j = nextOpen(S.cur);
+    if (j === -1) { finish(true); return; }
+    if (S.cur + 1 < Q.length && !S.q[S.cur + 1].solved) go(S.cur + 1); else go(j);
+  }
+  function skip() {
+    if (TEST && !S.finished) { next(); return; }
+    const j = nextOpen(S.cur);
+    if (j !== -1 && j !== S.cur) go(j);
+    else { msg = '🙂 This is the last puzzle left! Try a hint, you\'ve got this.'; render(); }
+  }
+
+  function gradeTest() {
+    if (!graded()) return;
+    Q.forEach((p, i) => {
+      const r = S.q[i];
+      if (r.answer === null) return;
+      if (r.answer === p.a) { r.solved = true; r.solvedAt = S.elapsed; }
+      else { r.testWrong = true; r.wrong = [r.answer]; }
+    });
+    Q.forEach((p, i) => { if (S.q[i].answer !== null && !S.q[i].scored) resolve(i); });   // blanks (ran out of time) don't count against a skill
+    const correct = S.q.filter(r => r.solved).length;
+    gainXP(correct * 15, '· real test');
+  }
+
+  function finish(auto) {
+    if (S.finished) { showResults(); return; }
+    const left = TEST ? S.q.filter(r => r.answer === null).length : S.q.filter(r => !r.solved).length;
+    const word = TEST ? 'blank answer' : 'puzzle';
+    if (!auto && left > 0 && !confirm(`You still have ${left} ${word}${left > 1 ? 's' : ''} left. Finish anyway?`)) return;
+    S.finished = true;
+    if (TEST) gradeTest();
+    finishRewards();
+    save();
+    showResults();
+    if (!S.sent) {
+      S.sent = true; save();
+      setSendStatus('📨 Sending your results…');
+      AMC.queue(payload(summary())).then(showSendResult);
+    } else AMC.flush().then(showSendResult);
+  }
+
+  function finishRewards() {
+    if (S.awarded) return;
+    S.awarded = true;
+    const today = AMC.today();
+    if (P.lastDay !== today) {
+      P.streak = (P.lastDay === AMC.dayBefore(today)) ? P.streak + 1 : 1;
+      P.lastDay = today; P.bestStreak = Math.max(P.bestStreak || 0, P.streak);
+    }
+    if (S.replay) { AMC.saveProfile(P); return; }          // no completion bonus for replays
+    P.setsDone = (P.setsDone || 0) + 1;
+    P.completed = P.completed || {}; P.completed[SET.id] = today;
+    AMC.saveProfile(P);
+    gainXP(50, '· quest complete');
+    if (P.streak > 1) gainXP(Math.min(P.streak, 7) * 10, `· 🔥 ${P.streak}-day streak`);
+    badge('set_done');
+    if (P.streak >= 3) badge('streak3');
+    if (P.streak >= 7) badge('streak7');
+    if (P.streak >= 14) badge('streak14');
+    if (TEST) badge('real_test');
+    const allSolo = Q.every((_, i) => independent(i));
+    if (allSolo && Q.length >= 5) badge('perfect');
+    const finishedAll = S.q.every(r => r.solved);
+    if (!TEST && finishedAll && Q.length >= 8 && S.q.every(r => r.wrong.length < 2)) badge('no_guess');
+  }
+  function setSendStatus(t) { $('sendStatus').textContent = t; }
+  function showSendResult(st) {
+    setSendStatus(st === 'sent' ? '📨 Results sent to your parent ✓'
+      : st === 'pending' ? '📨 Results saved. They will send automatically next time you\'re online.' : '');
+  }
+
+  // ---------------------------------------------------------------- results
+  function summary() {
+    const n = Q.length, idx = [...Array(n).keys()];
+    const solo = idx.filter(independent).length;
+    const timedSolo = idx.filter(i => independent(i) && S.q[i].solvedAt <= LIMIT).length;
+    const helped = idx.filter(i => ['second', 'hint'].includes(status(i)) && !S.q[i].late).length;
+    const shown = idx.filter(i => status(i).startsWith('shown')).length;
+    const unfinished = idx.filter(i => !S.q[i].solved && !status(i).startsWith('shown')).length;
+    const guessed = idx.filter(i => S.q[i].wrong.length >= 2).length;
+    const slow = idx.filter(i => S.q[i].time > 180).length;
+    const topics = Object.keys(SET.topics).map(t => {
+      const qs = idx.filter(i => Q[i].t === t);
+      return { t, name: SET.topics[t], qs, solo: qs.filter(independent).length };
+    }).filter(x => x.qs.length);
+    let weakest = '';
+    if (topics.length > 1) {
+      const w = topics.slice().sort((a, b) => a.solo / a.qs.length - b.solo / b.qs.length)[0];
+      if (w.solo < w.qs.length) weakest = w.name;
+    }
+    const amc10 = SET.kind === 'amc10' ? idx.reduce((s, i) => s + amcPoints(i), 0) : null;
+    const answered = S.q.filter(r => r.answer !== null).length;
+    let headline;
+    if (TEST && graded()) headline = `Real test: ${solo}/${n} correct (${answered} answered, ${n - answered} blank)`;
+    else if (TEST) headline = `Real test answers recorded (${answered}/${n} answered), grading pending answer key`;
+    else if (SET.kind === 'amc8') headline = `Diagnostic ${timedSolo}/${n} (alone, 1st try, within ${SET.limitMin} min)`;
+    else if (SET.kind === 'amc10') headline = `AMC 10 estimate ${amc10}/150 (${timedSolo}/${n} alone within ${SET.limitMin} min)`;
+    else headline = `${solo}/${n} solved alone on the 1st try`;
+    return { n, solo, timedSolo, helped, shown, unfinished, guessed, slow, stars: totalStars(), maxStars: n * 3, topics, weakest, amc10, headline };
+  }
+
+  function payload(sm) {
+    return {
+      uid: S.uid, set: SET.id, title: SET.titleText, kind: SET.kind, mode: TEST ? 'test' : 'learn',
+      finishedAt: new Date().toLocaleString('en-US'),
+      headline: sm.headline, solo: sm.solo, timedSolo: sm.timedSolo, helped: sm.helped, shown: sm.shown,
+      unfinished: sm.unfinished, guessed: sm.guessed, slow: sm.slow, stars: sm.stars, maxStars: sm.maxStars,
+      totalMin: Math.round(S.elapsed / 6) / 10, amc10: sm.amc10, weakest: sm.weakest,
+      topics: sm.topics.map(t => `${t.name}: ${t.solo}/${t.qs.length}`).join('; '),
+      xpEarned: S.xpEarned, totalXP: P.xp, level: AMC.levelFor(P.xp), streak: P.streak,
+      badges: S.newBadges.map(b => AMC.BADGES[b].name).join(', '),
+      answers: TEST ? S.q.map(r => r.answer === null ? '-' : LET[r.answer]).join('') : '',
+      questions: Q.map((q, i) => ({
+        n: i + 1, topic: SET.topics[q.t] || q.t, skill: q.skill || '',
+        result: LABEL[status(i)] + (S.q[i].solved && S.q[i].solvedAt > LIMIT ? ' (after time limit)' : ''),
+        wrong: S.q[i].wrong.map(k => LET[k]).join(' '),
+        hints: Math.min(S.q[i].hints, 2) + (S.q[i].hints >= 3 ? ' + solution' : ''), sec: S.q[i].time }))
+    };
+  }
+
+  function showResults() {
+    const sm = summary();
+    S.summary = { stars: sm.stars, max: sm.maxStars, solo: sm.solo, n: sm.n, xp: S.xpEarned }; save();
+    const ratio = sm.stars / sm.maxStars;
+    $('kidTitle').textContent = TEST ? '🎖️ Real test complete!' : ratio >= 0.8 ? '🏆 Champion!' : ratio >= 0.55 ? '🌟 Fantastic work!' : ratio >= 0.3 ? '💪 Great effort!' : '🚀 Great start!';
+    $('kidStars').textContent = TEST && graded() ? `${sm.solo} / ${sm.n} correct` : TEST ? '✏️ Answers saved' : '⭐ ' + sm.stars + ' / ' + sm.maxStars;
+    const lp = AMC.levelProgress(P.xp);
+    const badgesHTML = S.newBadges.length ? `<div class="badgerow">${S.newBadges.map(b => `<span class="badgechip" title="${AMC.BADGES[b].desc}">${AMC.BADGES[b].icon} ${AMC.BADGES[b].name}</span>`).join('')}</div>` : '';
+    const skillCodes = [...new Set(Q.map(q => q.skill).filter(Boolean))];
+    const skillsHTML = skillCodes.length ? `<div class="skillgrid">${skillCodes.map(c => { const s = skillInfo(c); if (!s) return ''; const m = AMC.MASTERY[AMC.masteryLevel(P.skills[c])]; return `<div class="skillchip" style="border-color:${m.color}">${s.icon} ${s.name}<br><b style="color:${m.color}">${m.icon} ${m.label}</b></div>`; }).join('')}</div>` : '';
+    $('kidMsg').innerHTML = `
+      <div class="xpgain">+${S.xpEarned} XP</div>
+      <div class="lvl">Level ${lp.L} · ${AMC.levelName(lp.L)} <div class="bar"><div style="width:${lp.pct}%"></div></div><span class="small">${lp.into} / ${lp.need} XP to Level ${lp.L + 1}</span></div>
+      <div>🔥 Streak: <b>${P.streak} day${P.streak === 1 ? '' : 's'}</b></div>
+      ${badgesHTML}
+      ${skillsHTML ? '<h3 style="margin-bottom:4px">Your skills</h3>' + skillsHTML : ''}
+      <p class="small" style="margin-top:10px"><a href="map.html">🗺 See your full skill map</a></p>`;
+
+    let rows = `<tr><th>Headline</th><td><b>${sm.headline}</b></td></tr>`;
+    if (SET.kind === 'amc10') rows += `<tr><th>Estimated AMC 10 score (out of 150)</th><td><b>${sm.amc10}</b></td></tr>`;
+    if (!TEST) rows += `<tr><th>Solved alone on the first try</th><td>${sm.solo} / ${sm.n}</td></tr>
+      <tr><th>Solved after a retry or a hint</th><td>${sm.helped}</td></tr>
+      <tr><th>Needed the full solution</th><td>${sm.shown}</td></tr>
+      <tr><th>Not attempted / unfinished</th><td>${sm.unfinished}</td></tr>
+      <tr><th>Problems with 2+ wrong guesses</th><td>${sm.guessed}</td></tr>`;
+    rows += `<tr><th>Problems taking over 3 minutes</th><td>${sm.slow}</td></tr><tr><th>Total time</th><td>${fmt(S.elapsed)}</td></tr>`;
+    let extra = '';
+    if (SET.bands) { const b = SET.bands.find(b => sm.timedSolo <= b.max); if (b) extra += `<p><b>What it means:</b> ${b.text}</p>`; }
+    if (SET.reportNote) extra += SET.reportNote;
+    $('parentSummary').innerHTML = `<table>${rows}</table>${extra}`;
+
+    const noteLabel = SET.topicNoteLabel || 'Notes';
+    let tt = `<table><tr><th>Topic</th><th>Questions</th><th>${TEST ? 'Correct' : 'Alone, 1st try'}</th>${SET.topicNote ? `<th>${noteLabel}</th>` : ''}</tr>`;
+    for (const t of sm.topics) {
+      const flag = t.solo / t.qs.length <= 0.4 ? ' ⚠️ focus here' : '';
+      tt += `<tr><td>${t.name}</td><td>${t.qs.map(i => i + 1).join(', ')}</td><td><b>${t.solo} / ${t.qs.length}</b>${flag}</td>${SET.topicNote ? `<td>${SET.topicNote[t.t] || ''}</td>` : ''}</tr>`;
+    }
+    $('topicTable').innerHTML = tt + '</table>';
+
+    let qt = `<table><tr><th>#</th><th>Skill</th><th>Result</th><th>${TEST ? 'His answer' : 'Wrong tries'}</th><th>Hints</th><th>Time</th>${SET.kind === 'amc10' ? '<th>Est. pts</th>' : ''}</tr>`;
+    Q.forEach((q, i) => {
+      const r = S.q[i], s = skillInfo(q.skill);
+      let res = LABEL[status(i)];
+      if (r.late) res += ' (practice, after finishing)';
+      else if (r.solved && r.solvedAt > LIMIT) res += ` (after ${SET.limitMin} min)`;
+      const ans = TEST ? (r.answer === null ? '–' : LET[r.answer]) : (r.wrong.map(k => LET[k]).join(', ') || '–');
+      qt += `<tr><td>${i + 1}</td><td>${s ? s.name : (SET.topics[q.t] || q.t)}</td><td>${res}</td><td>${ans}</td><td>${Math.min(r.hints, 2)}${r.hints >= 3 ? ' + solution' : ''}</td><td>${fmt(r.time)}</td>${SET.kind === 'amc10' ? `<td>${amcPoints(i)}</td>` : ''}</tr>`;
+    });
+    $('qTable').innerHTML = qt + '</table>';
+    show('results');
+  }
+
+  // ---------------------------------------------------------------- init + wiring
+  function setPause(v) { paused = v; $('overlay').style.display = v ? 'flex' : 'none'; }
+  function openLesson(idx) {
+    const cards = CARDS();
+    let html = SET.lesson || '';
+    if (cards.length || (idx && typeof idx === 'object')) {
+      const list = (idx && typeof idx === 'object') ? [idx] : (typeof idx === 'number') ? [cards[idx]] : cards;
+      html = list.map(c => `<div class="lecture"><h2>${c.title}</h2>${c.html}${c.check ? `<div class="checkbox small"><b>Check:</b> ${c.check.q}<br><b>Answer:</b> ${c.check.c[c.check.a]}. ${c.check.why}</div>` : ''}</div>`).join('<hr>');
+    }
+    $('lessonBody').innerHTML = html; $('lessonModal').style.display = 'flex'; $('lessonModal').scrollTop = 0;
+  }
+
+  function init() {
+    Q = SET.questions; KEY = AMC.key(SET.id); LIMIT = (SET.limitMin || 40) * 60; TEST = SET.mode === 'test';
+    P = AMC.getProfile();
+    if (SET.color) document.documentElement.style.setProperty('--blue', SET.color);
+    document.title = SET.titleText || 'Math Practice';
+    $('setTitle').innerHTML = SET.title;
+    const cards = CARDS();
+    $('intro').innerHTML = (SET.intro || '') +
+      (cards.length ? `<div class="lesson"><b>📘 Today's lesson (${cards.length} cards, about 10 min):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
+        <span class="small">Each ✋ "Your turn" check you get right earns XP. Finish the lesson for a +20 XP bonus.</span></div>`
+        : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
+      (SET.boss ? `<div class="lesson">⚔️ <b>Boss battle!</b> Every problem you solve damages the ${SET.boss.icon || '🐉'} <b>${SET.boss.name}</b>. First-try solves hit hardest (💥 3), hints still hit (2), and learning from the solution hits for 1.</div>` : '');
+    $('limitBanner').textContent = `⏰ ${SET.limitMin} minutes! ${SET.limitNote || 'That\'s the time for this set.'} ${TEST ? 'Finish your last answers and tap 🏁.' : 'Great effort. Keep going if you want.'}`;
+    S = load() || fresh();
+    if (!S.lesson) S.lesson = { card: 0, checks: {}, done: true };   // saved by an older version
+    if (S.bossDmg === undefined) S.bossDmg = 0;
+    renderHUD();
+
+    $('goBtn').onclick = () => {
+      if (S.started && !confirm('Start over from the beginning? Your saved progress on this set will be cleared (XP you already earned stays).')) return;
+      const keepSound = S.sound; S = fresh(); S.sound = keepSound; S.started = true; nudged = {};
+      if (CARDS().length && !TEST) startLesson(); else { show('quiz'); go(0); }
+    };
+    $('resumeBtn').onclick = () => {
+      if (S.finished) showResults();
+      else if (CARDS().length && !S.lesson.done && !TEST) startLesson();
+      else { show('quiz'); go(S.cur); }
+    };
+    $('cardNext').onclick = cardNext;
+    $('cardBack').onclick = () => { if (S.lesson.card > 0) { S.lesson.card--; renderCard(); } };
+    $('lessonSkip').onclick = () => { show('quiz'); go(S.cur); };
+    $('hintBtn').onclick = hint;
+    $('skipBtn').onclick = skip;
+    $('nextBtn').onclick = next;
+    $('finishBtn').onclick = () => finish(false);
+    $('pauseBtn').onclick = () => setPause(true);
+    $('unpauseBtn').onclick = () => setPause(false);
+    $('lessonBtn').onclick = openLesson;
+    $('lessonClose').onclick = () => { $('lessonModal').style.display = 'none'; };
+    $('soundBtn').onclick = () => { S.sound = !S.sound; $('soundBtn').textContent = S.sound ? '🔊' : '🔇'; save(); };
+    $('reviewBtn').onclick = () => { show('quiz'); go(0); };
+    $('restartBtn').onclick = () => {
+      if (!confirm('Clear all progress on this set and start over? (Results already sent to the Google Sheet stay there.)')) return;
+      localStorage.removeItem(KEY); S = fresh();
+      $('resumeBtn').style.display = 'none'; $('goBtn').textContent = 'Let\'s go! →'; show('start');
+    };
+    document.addEventListener('keydown', e => {
+      if (!$('quiz').classList.contains('on') || paused || $('lessonModal').style.display === 'flex') return;
+      const k = e.key.toUpperCase(), idx = LET.indexOf(k);
+      if (idx >= 0) choose(idx);
+      else if (k === 'H') hint();
+      else if (e.key === 'Enter' && (S.q[S.cur].solved || TEST)) next();
+    });
+    setInterval(() => {
+      if (!$('quiz').classList.contains('on') || paused || document.hidden || S.finished || $('lessonModal').style.display === 'flex') return;
+      S.elapsed++; const r = S.q[S.cur]; r.time++;
+      $('clock').textContent = fmt(S.elapsed);
+      if (S.elapsed >= LIMIT && !S.warned) { S.warned = true; $('limitBanner').style.display = 'block'; tone(523, 0.2); tone(659, 0.3, 0.2); }
+      // time-management nudge: on the real test, a stuck problem should be skipped
+      if (!r.solved && r.time === (TEST ? 150 : 180) && !nudged[S.cur]) {
+        nudged[S.cur] = true;
+        toast(TEST ? '⏱ 2½ minutes on this one. Real-test tip: pick your best guess, move on, come back later!' : '⏱ 3 minutes here. Try a 💡 hint, or skip and come back. On the real test, skipping is a superpower!', 'nudge');
+      }
+      if (S.elapsed % 5 === 0) save();
+    }, 1000);
+
+    if (S.started) {
+      $('resumeBtn').style.display = '';
+      $('resumeBtn').textContent = S.finished ? 'See my results' : 'Continue where I stopped';
+      $('goBtn').textContent = 'Start over';
+    }
+    AMC.flush();
+  }
+
+  // exposed for automated testing only
+  window.__engine = { get S() { return S; }, get Q() { return Q; }, get P() { return P; }, choose: k => choose(k), hint: () => hint(), go: i => go(i), finish: a => finish(a), summary: () => summary(), payload: () => payload(summary()) };
+})();
