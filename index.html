@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Quest</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>🧮 Math Quest: Road to AMC 8</h1>
+    <p class="big" id="greeting">Tap today's quest to start. About 40 minutes a day. You've got this! 💪</p>
+    <div id="profile"></div>
+    <div class="actions"><a class="btn ghost" href="map.html">🗺 My skill map &amp; badges</a></div>
+  </div>
+  <div id="list"></div>
+  <p id="outbox" class="small" style="text-align:center"></p>
+</div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="sets/catalog.js"></script>
+<script>
+(function () {
+  const today = AMC.today();
+  const unlockAll = new URLSearchParams(location.search).get('all') === '1';   // parent preview mode
+  const pretty = iso => { const [y, m, dd] = iso.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+
+  // profile card
+  const P = AMC.getProfile(), lp = AMC.levelProgress(P.xp);
+  const streakAlive = P.lastDay === today || P.lastDay === AMC.dayBefore(today);
+  const nBadges = Object.keys(P.badges).length, totalBadges = Object.keys(AMC.BADGES).length;
+  document.getElementById('profile').innerHTML = `
+    <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+      <div style="flex:1;min-width:220px"><b style="font-size:20px">Level ${lp.L} · ${AMC.levelName(lp.L)}</b>
+        <div class="mapbar"><div style="width:${lp.pct}%"></div></div>
+        <span class="small">${P.xp} XP · ${lp.need - lp.into} XP to Level ${lp.L + 1}</span></div>
+      <div class="pill" style="font-size:18px">🔥 ${streakAlive ? P.streak : 0}-day streak</div>
+      <div class="pill" style="font-size:18px">🏅 ${nBadges}/${totalBadges} badges</div>
+    </div>
+    ${P.lastDay === today ? '<p class="small">✅ Today\'s streak is safe. Nice!</p>' : streakAlive && P.streak ? '<p class="small">⚠️ Finish a quest today to keep your streak alive!</p>' : ''}`;
+
+  // quest list: newest dated sets first, bonus sets at the end
+  const items = CATALOG.slice().sort((a, b) => (b.date || '0').localeCompare(a.date || '0'));
+  const dated = items.filter(x => x.date), bonus = items.filter(x => !x.date);
+  function card(s) {
+    const st = AMC.load(s.id);
+    const locked = s.date && s.date > today && !unlockAll;
+    const isToday = s.date === today;
+    let badge;
+    if (locked) badge = `<span class="badge">🔒 Opens ${pretty(s.date)}</span>`;
+    else if (st && st.finished) badge = `<span class="badge done">✅ Done${st.summary ? ' · ⭐ ' + st.summary.stars : ''}</span>`;
+    else if (st && st.started) badge = `<span class="badge prog">▶ Continue</span>`;
+    else badge = `<span class="badge go">Start →</span>`;
+    const when = s.date ? (isToday ? '⭐ Today' : pretty(s.date)) : 'Bonus · anytime';
+    return `<a class="set-item ${locked ? 'locked' : ''} ${isToday ? 'today' : ''}" href="play.html?set=${encodeURIComponent(s.id)}">
+      <div><div class="set-date">${when}</div><div class="set-title">${s.title}</div><div class="small">${s.info || ''}</div></div>${badge}</a>`;
+  }
+  // quest map: the road of daily quests, oldest → newest
+  const road = dated.slice().reverse();
+  let mapHTML = '<div class="card"><h2 style="margin-bottom:0">🗺 Quest Road</h2><div class="qmap">';
+  road.forEach((s, i) => {
+    const st = AMC.load(s.id), done = st && st.finished, locked = s.date > today && !unlockAll, isToday = s.date === today;
+    const icon = done ? '✅' : (Array.from(s.title)[0] || '⭐');
+    const [y, m, d] = s.date.split('-').map(Number), lbl = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+    if (i) mapHTML += `<div class="qline ${done ? 'done' : ''}"></div>`;
+    mapHTML += `<a class="qnode ${done ? 'done' : ''} ${locked ? 'locked' : ''} ${isToday ? 'today' : ''}" ${locked ? '' : `href="play.html?set=${encodeURIComponent(s.id)}"`} title="${s.title.replace(/"/g, '&quot;')}"><div class="dotq">${locked ? '🔒' : icon}</div><div class="ql">${isToday ? 'TODAY' : lbl}</div></a>`;
+  });
+  mapHTML += '</div></div>';
+  const due = AMC.reviewDue(P).length, waiting = (P.review || []).length;
+  const reviewHTML = due ? `<a class="set-item today" href="play.html?set=review" style="border-color:#6a3fd8">
+      <div><div class="set-date" style="color:#6a3fd8">🔁 Spaced review · due today</div><div class="set-title">🔁 Review Quest: ${Math.min(due, 8)} problem${due === 1 ? '' : 's'} to re-beat</div>
+      <div class="small">Problems you missed a few days ago. Beat them on the first try to clear them!</div></div><span class="badge go" style="background:#6a3fd8">Review →</span></a>`
+    : (waiting ? `<p class="small" style="margin:4px 8px">🔁 ${waiting} missed problem${waiting === 1 ? '' : 's'} scheduled for review in the next few days.</p>` : '');
+  let html = mapHTML + reviewHTML + dated.map(card).join('');
+  if (bonus.length) html += `<h3 style="margin:22px 4px 6px">🎁 Bonus challenges</h3>` + bonus.map(card).join('');
+  document.getElementById('list').innerHTML = html;
+  if (unlockAll) document.getElementById('greeting').textContent = '👀 Parent preview: all quests are unlocked.';
+
+  const box = AMC.getBox().length;
+  if (box) {
+    document.getElementById('outbox').textContent = `📨 Sending ${box} saved result(s)…`;
+    AMC.flush().then(st => {
+      document.getElementById('outbox').textContent = st === 'sent' ? '📨 Saved results sent ✓' : st === 'pending' ? '📨 Results will send when you are online.' : '';
+    });
+  }
+})();
+</script>
+</body>
+</html>
