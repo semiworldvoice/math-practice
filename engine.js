@@ -17,7 +17,7 @@
     document.querySelector('.wrap').innerHTML =
       `<div class="card"><h2>😕 ${text}</h2><p><a href="index.html">← Back to all sets</a></p></div>`;
   }
-  window.registerSet = function (set) { SET = set; init(); };
+  window.registerSet = function (set) { SET = set; TEST = set.mode === 'test'; loadWarmup(init); };
 
   if (!/^[a-z0-9-]+$/.test(setId)) { fail('No problem set was chosen.'); return; }
   const loadScript = (id, onerror) => {
@@ -81,7 +81,7 @@
     return { cur: 0, elapsed: 0, warned: false, sound: true, started: false, finished: false, sent: false, awarded: false,
              combo: 0, bestCombo: 0, fastSolos: 0, xpEarned: 0, newBadges: [],
              replay: !!(P.completed && P.completed[SET.id]),   // replays earn 25% XP and don't change mastery
-             lesson: { card: 0, checks: {}, done: false }, bossDmg: 0,
+             lesson: { card: 0, checks: {}, done: false, read: {}, sec: 0, recap: '' }, bossDmg: 0,
              uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
              q: Q.map(() => ({ wrong: [], hints: 0, solved: false, time: 0, solvedAt: null, seen: false, late: false,
                                first: null, answer: null, testWrong: false, xp: 0, scored: false })) };
@@ -207,12 +207,22 @@
   function show(id) { ['start', 'lesson', 'quiz', 'results'].forEach(s => $(s).classList.toggle('on', s === id)); window.scrollTo(0, 0); }
 
   // ---------------------------------------------------------------- lesson cards (Khan-style: explain → example → check)
+  // Lesson = [warm-up cards from yesterday] + today's cards + a final "explain it back" step.
+  let WARM = [];                                         // filled by loadWarmup()
   const CARDS = () => SET.lessonCards || [];
+  const LCARDS = () => WARM.concat(CARDS());             // what the lesson screen walks through
+  const words = html => String(html).replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+  const minRead = c => c.warm ? 0 : Math.max(12, Math.min(40, Math.round(words(c.html) / 2.2)));   // ~130 wpm reading pace
+  let cardTick = null;
   function startLesson() { S.started = true; show('lesson'); renderCard(); }
   function renderCard() {
-    const cards = CARDS(), k = S.lesson.card, c = cards[k];
-    $('lessonProg').textContent = `📘 Lesson · card ${k + 1} of ${cards.length}`;
-    $('lessonBar').style.width = Math.round(100 * (k + 1) / cards.length) + '%';
+    const cards = LCARDS(), k = S.lesson.card;
+    if (k >= cards.length) { renderRecap(); return; }
+    const c = cards[k];
+    $('cardNext').onclick = cardNext;
+    $('lessonProg').textContent = c.warm ? `🧠 Warm-up ${k + 1} of ${WARM.length} · from yesterday's lesson`
+      : `📘 Lesson · card ${k + 1 - WARM.length} of ${CARDS().length}`;
+    $('lessonBar').style.width = Math.round(100 * (k + 1) / (cards.length + 1)) + '%';
     $('cardTitle').innerHTML = c.title;
     $('cardBody').innerHTML = c.html;
     const st = S.lesson.checks[k] || (S.lesson.checks[k] = { wrong: [], ok: false });
@@ -223,29 +233,83 @@
         <div class="feedback" id="cardFb">${st.ok ? '✅ ' + ch.why : st.wrong.length ? '🤔 Not quite. ' + (ch.hint || 'Re-read the card above, then try again.') : ''}</div></div>`;
       $('cardCheck').querySelectorAll('.choice').forEach(b => b.onclick = () => cardChoose(+b.dataset.i));
     } else $('cardCheck').innerHTML = '';
-    $('cardNext').disabled = !!(c.check && !st.ok);
-    $('cardNext').textContent = k === cards.length - 1 ? '🎓 Finish lesson → start the quest' : 'Next →';
     $('cardBack').style.visibility = k === 0 ? 'hidden' : 'visible';
     $('lessonSkip').style.display = (S.lesson.done || S.replay) ? '' : 'none';
+    updateNextBtn();
+    clearInterval(cardTick); cardTick = setInterval(updateNextBtn, 1000);
     renderHUD(); save();
   }
+  // Next unlocks only after the minimum reading time AND (if there is one) the check is answered correctly.
+  function cardLeft() {
+    const k = S.lesson.card, c = LCARDS()[k]; if (!c) return 0;
+    if (S.lesson.done || S.replay) return 0;
+    return Math.max(0, minRead(c) - (S.lesson.read[k] || 0));
+  }
+  function updateNextBtn() {
+    const k = S.lesson.card, c = LCARDS()[k]; if (!c) return;
+    const st = S.lesson.checks[k] || {}, left = cardLeft(), needCheck = c.check && !st.ok;
+    $('cardNext').disabled = left > 0 || needCheck;
+    const last = k === LCARDS().length - 1;
+    $('cardNext').textContent = left > 0 ? `📖 Read carefully… ${left}s` : needCheck ? '✋ Answer the check to continue' : (last ? '📝 Last step: explain it back →' : 'Next →');
+  }
   function cardChoose(i) {
-    const k = S.lesson.card, ch = CARDS()[k].check, st = S.lesson.checks[k];
+    const k = S.lesson.card, ch = LCARDS()[k].check, st = S.lesson.checks[k];
     if (st.ok || st.wrong.includes(i)) return;
     if (i === ch.a) {
       st.ok = true; tone(660, .12); tone(880, .2, .1); confetti(8);
-      if (!S.replay) gainXP(st.wrong.length ? 2 : 5, '· check');
+      if (!S.replay) gainXP(st.wrong.length ? 2 : 5, LCARDS()[k].warm ? '· warm-up' : '· check');
     } else { st.wrong.push(i); tone(392, .15); }
     renderCard();
   }
   function cardNext() {
-    const cards = CARDS();
-    if (S.lesson.card < cards.length - 1) { S.lesson.card++; renderCard(); return; }
+    if (cardLeft() > 0) return;
+    S.lesson.card++; renderCard();
+  }
+  // Final step: write the key ideas in your own words (active recall). Shown to the parent in the results email.
+  function renderRecap() {
+    clearInterval(cardTick);
+    $('lessonProg').textContent = '📝 Explain it back';
+    $('lessonBar').style.width = '100%';
+    $('cardTitle').textContent = '📝 Explain it back in your own words';
+    $('cardBody').innerHTML = `<p>Without scrolling back, write the <b>2–3 most important ideas</b> from today's lesson, as if you were teaching a friend.
+      Writing it yourself is what makes it stick in your memory. 🧠</p><p class="small">Example: "To check if a number is prime, I only test primes up to its square root, because divisors come in pairs."</p>`;
+    $('cardCheck').innerHTML = `<textarea id="recapBox" rows="5" style="width:100%;font-size:17px;padding:10px;border-radius:10px;border:2px solid #c9d3e6;font-family:inherit" placeholder="Today I learned that…">${S.lesson.recap || ''}</textarea>
+      <div class="small" id="recapHint"></div>`;
+    const box = $('recapBox'), btn = $('cardNext');
+    const check = () => {
+      const t = box.value.trim(), w = t.split(/\s+/).filter(Boolean).length;
+      S.lesson.recap = t; save();
+      const ok = w >= 12 || S.lesson.done || S.replay;
+      btn.disabled = !ok;
+      btn.textContent = ok ? '🎓 Finish lesson → start the quest' : `✍️ Keep writing… (${w}/12 words)`;
+    };
+    box.oninput = check; check();
+    btn.onclick = finishLesson;
+    $('cardBack').style.visibility = 'visible';
+    $('lessonSkip').style.display = (S.lesson.done || S.replay) ? '' : 'none';
+  }
+  function finishLesson() {
+    $('cardNext').onclick = cardNext;
     if (!S.lesson.done) {
       S.lesson.done = true;
-      if (!S.replay) { gainXP(20, '· lesson complete'); P.lessons = (P.lessons || 0) + 1; AMC.saveProfile(P); if (P.lessons >= 3) badge('scholar'); }
+      if (!S.replay) { gainXP(30, '· lesson complete'); P.lessons = (P.lessons || 0) + 1; AMC.saveProfile(P); if (P.lessons >= 3) badge('scholar'); }
     }
     save(); show('quiz'); go(S.cur);
+  }
+  // Warm-up: 3 check questions from yesterday's lesson (set.warmupFrom), answered from memory, no reading timer.
+  function loadWarmup(then) {
+    if (!SET.warmupFrom || TEST) { then(); return; }
+    const mine = window.registerSet;
+    window.registerSet = s => {
+      window.registerSet = mine;
+      const pool = (s.lessonCards || []).filter(c => c.check);
+      // deterministic pick: spread across the lesson (first, middle, last)
+      const idx = pool.length <= 3 ? pool.map((_, i) => i) : [0, Math.floor(pool.length / 2), pool.length - 1];
+      WARM = idx.map((i, n) => ({ warm: true, title: `🧠 Warm-up ${n + 1}: remember yesterday?`,
+        html: `<p>No peeking! This question is from yesterday's lesson, <b>${s.titleText}</b>. Answer it from memory. 💪</p>`, check: pool[i].check }));
+      then();
+    };
+    loadScript(SET.warmupFrom, () => { window.registerSet = mine; then(); });
   }
 
   // ---------------------------------------------------------------- boss battle
@@ -541,11 +605,25 @@
       xpEarned: S.xpEarned, totalXP: P.xp, level: AMC.levelFor(P.xp), streak: P.streak,
       badges: S.newBadges.map(b => AMC.BADGES[b].name).join(', '),
       answers: TEST ? S.q.map(r => r.answer === null ? '-' : LET[r.answer]).join('') : '',
+      ...lessonStats(),
       questions: Q.map((q, i) => ({
         n: i + 1, topic: SET.topics[q.t] || q.t, skill: q.skill || '',
         result: LABEL[status(i)] + (S.q[i].solved && S.q[i].solvedAt > LIMIT ? ' (after time limit)' : ''),
         wrong: S.q[i].wrong.map(k => LET[k]).join(' '),
         hints: Math.min(S.q[i].hints, 2) + (S.q[i].hints >= 3 ? ' + solution' : ''), sec: S.q[i].time }))
+    };
+  }
+
+  // Lesson evidence for the parent / experiment: time spent, warm-up retention, check accuracy, the written recap.
+  function lessonStats() {
+    const L = S.lesson || {}, all = LCARDS(), ft = k => { const c = (L.checks || {})[k]; return c && c.ok && c.wrong.length === 0; };
+    const warmIdx = all.map((c, k) => c.warm ? k : -1).filter(k => k >= 0);
+    const todayIdx = all.map((c, k) => !c.warm && c.check ? k : -1).filter(k => k >= 0);
+    return {
+      lessonMin: Math.round((L.sec || 0) / 6) / 10,
+      warmup: warmIdx.length ? `${warmIdx.filter(ft).length}/${warmIdx.length}` : '',
+      checks: todayIdx.length ? `${todayIdx.filter(ft).length}/${todayIdx.length}` : '',
+      recap: (L.recap || '').slice(0, 800)
     };
   }
 
@@ -574,7 +652,12 @@
       <tr><th>Needed the full solution</th><td>${sm.shown}</td></tr>
       <tr><th>Not attempted / unfinished</th><td>${sm.unfinished}</td></tr>
       <tr><th>Problems with 2+ wrong guesses</th><td>${sm.guessed}</td></tr>`;
-    rows += `<tr><th>Problems taking over 3 minutes</th><td>${sm.slow}</td></tr><tr><th>Total time</th><td>${fmt(S.elapsed)}</td></tr>`;
+    rows += `<tr><th>Problems taking over 3 minutes</th><td>${sm.slow}</td></tr><tr><th>Time on problems</th><td>${fmt(S.elapsed)}</td></tr>`;
+    const ls = lessonStats();
+    if (LCARDS().length) rows += `<tr><th>Time on the lesson</th><td>${ls.lessonMin} min</td></tr>` +
+      (ls.warmup ? `<tr><th>Warm-up from yesterday (remembered on 1st try)</th><td><b>${ls.warmup}</b></td></tr>` : '') +
+      (ls.checks ? `<tr><th>Lesson checks right on 1st try</th><td>${ls.checks}</td></tr>` : '') +
+      (ls.recap ? `<tr><th>His "explain it back"</th><td><i>${ls.recap.replace(/</g, '&lt;')}</i></td></tr>` : '');
     let extra = '';
     if (SET.bands) { const b = SET.bands.find(b => sm.timedSolo <= b.max); if (b) extra += `<p><b>What it means:</b> ${b.text}</p>`; }
     if (SET.reportNote) extra += SET.reportNote;
@@ -621,24 +704,27 @@
     $('setTitle').innerHTML = SET.title;
     const cards = CARDS();
     $('intro').innerHTML = (SET.intro || '') +
-      (cards.length ? `<div class="lesson"><b>📘 Today's lesson (${cards.length} cards, about 10 min):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
-        <span class="small">Each ✋ "Your turn" check you get right earns XP. Finish the lesson for a +20 XP bonus.</span></div>`
+      (cards.length ? `<div class="lesson">${WARM.length ? `<b>🧠 First: ${WARM.length} warm-up questions from yesterday</b> (from memory, no peeking!)<br><br>` : ''}
+        <b>📘 Today's lesson (${cards.length} cards, about 12–15 min):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
+        <span class="small">🐢 <b>Take your time:</b> each card unlocks "Next" only after you've had time to read it. Answer each ✋ check, and at the end write the key ideas in your own words. That's what makes it stick! Finish the lesson for +30 XP.
+        <br>📄 Like paper? <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener">Print today's lecture notes</a> and fill them in as you go.</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
       (SET.boss ? `<div class="lesson">⚔️ <b>Boss battle!</b> Every problem you solve damages the ${SET.boss.icon || '🐉'} <b>${SET.boss.name}</b>. First-try solves hit hardest (💥 3), hints still hit (2), and learning from the solution hits for 1.</div>` : '');
     $('limitBanner').textContent = `⏰ ${SET.limitMin} minutes! ${SET.limitNote || 'That\'s the time for this set.'} ${TEST ? 'Finish your last answers and tap 🏁.' : 'Great effort. Keep going if you want.'}`;
     S = load() || fresh();
     if (!S.lesson) S.lesson = { card: 0, checks: {}, done: true };   // saved by an older version
+    S.lesson.read = S.lesson.read || {}; S.lesson.sec = S.lesson.sec || 0;
     if (S.bossDmg === undefined) S.bossDmg = 0;
     renderHUD();
 
     $('goBtn').onclick = () => {
       if (S.started && !confirm('Start over from the beginning? Your saved progress on this set will be cleared (XP you already earned stays).')) return;
       const keepSound = S.sound; S = fresh(); S.sound = keepSound; S.started = true; nudged = {};
-      if (CARDS().length && !TEST) startLesson(); else { show('quiz'); go(0); }
+      if (LCARDS().length && !TEST) startLesson(); else { show('quiz'); go(0); }
     };
     $('resumeBtn').onclick = () => {
       if (S.finished) showResults();
-      else if (CARDS().length && !S.lesson.done && !TEST) startLesson();
+      else if (LCARDS().length && !S.lesson.done && !TEST) startLesson();
       else { show('quiz'); go(S.cur); }
     };
     $('cardNext').onclick = cardNext;
@@ -667,6 +753,11 @@
       else if (e.key === 'Enter' && (S.q[S.cur].solved || TEST)) next();
     });
     setInterval(() => {
+      if ($('lesson').classList.contains('on') && !document.hidden) {        // lesson reading time
+        S.lesson.sec++; if (S.lesson.card < LCARDS().length) S.lesson.read[S.lesson.card] = (S.lesson.read[S.lesson.card] || 0) + 1;
+        if (S.lesson.sec % 5 === 0) save();
+        return;
+      }
       if (!$('quiz').classList.contains('on') || paused || document.hidden || S.finished || $('lessonModal').style.display === 'flex') return;
       S.elapsed++; const r = S.q[S.cur]; r.time++;
       $('clock').textContent = fmt(S.elapsed);
@@ -686,6 +777,48 @@
     }
     AMC.flush();
   }
+
+  // ---------------------------------------------------------------- what's on screen, for the 🦉 Coach tutor (tutor.js)
+  function tutorContext() {
+    if (!SET || !S) return '';
+    const strip = h => String(h || '').replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)')
+      .replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '_$1')
+      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/[ \t]+/g, ' ').trim();
+    const opts = c => c.map((t, k) => `(${LET[k]}) ${strip(t)}`).join('  ');
+    let s = `Quest: ${SET.titleText}.`;
+    if ($('lesson').classList.contains('on')) {
+      const c = LCARDS()[S.lesson.card];
+      if (!c) return s + ' Screen: the last lesson step, where he writes the key ideas in his own words.';
+      s += ` Screen: ${c.warm ? 'warm-up question from yesterday\'s lesson' : 'lesson card'} "${strip(c.title)}". Card text: ${strip(c.html).slice(0, 1800)}`;
+      if (c.check) {
+        const st = S.lesson.checks[S.lesson.card] || {};
+        s += `\nCheck question: ${strip(c.check.q)}  Choices: ${opts(c.check.c)}.`;
+        s += st.ok ? ' He already answered it correctly.' : ` Not answered correctly yet${st.wrong && st.wrong.length ? ' (wrong picks: ' + st.wrong.map(i => LET[i]).join(', ') + ')' : ''}.`;
+        s += `\n[For Coach only, do not reveal: correct choice (${LET[c.check.a]}). Why: ${strip(c.check.why)}]`;
+      }
+      return s;
+    }
+    if ($('quiz').classList.contains('on')) {
+      const i = S.cur, p = Q[i], r = S.q[i], sk = skillInfo(p.skill);
+      if (TEST && !S.finished) return s + ` Screen: REAL TEST IN PROGRESS (problem ${i + 1} of ${Q.length}). Do not help with test problems.`;
+      s += ` Screen: problem ${i + 1} of ${Q.length}${sk ? `, skill: ${sk.topicName} > ${sk.name}` : ''}.`;
+      if (p.real) s += ` This is a real AMC problem (${p.real.label}); its text is on another page, so ask him to type the problem if you need it.`;
+      if (p.q) s += `\nProblem: ${strip(p.q).slice(0, 1500)}`;
+      if (p.c && p.c.some(Boolean)) s += `\nChoices: ${opts(p.c)}.`;
+      const card = p.card || (p.ref !== undefined ? CARDS()[p.ref] : null);
+      if (card) s += `\nRelated lesson card: "${strip(card.title)}".`;
+      s += r.solved ? `\nHe has SOLVED it (answer ${LET[p.a]}).`
+        : `\nNot solved yet. Wrong picks so far: ${r.wrong.map(k => LET[k]).join(', ') || 'none'}. Hints opened: ${Math.min(r.hints, 2)}${r.hints >= 3 ? ', and he opened the step-by-step solution' : ''}.`;
+      if (p.a !== null && p.a !== undefined) s += `\n[For Coach only, do not reveal unless the rules allow: correct choice (${LET[p.a]}). Official steps: ${(p.steps || []).map(strip).join(' | ').slice(0, 1500)}]`;
+      return s;
+    }
+    if ($('results').classList.contains('on')) return s + ' Screen: results page after finishing the quest. ' + summary().headline;
+    return s + ' Screen: the quest start page.';
+  }
+  window.MQ = { context: tutorContext, setId: () => SET && SET.id, qIndex: () => S ? S.cur + 1 : '',
+                testRunning: () => !!(SET && TEST && S && !S.finished) };
 
   // exposed for automated testing only
   window.__engine = { get S() { return S; }, get Q() { return Q; }, get P() { return P; }, choose: k => choose(k), hint: () => hint(), go: i => go(i), finish: a => finish(a), summary: () => summary(), payload: () => payload(summary()) };
