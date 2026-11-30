@@ -150,6 +150,18 @@ const Q = [
 
 [2,2,3,4,5,5,1,5].forEach((r, i) => { Q[i].ref = r + 1; });   // which lesson card each problem uses
 
+// Typed concept questions (one per lesson card, same order as lessonCards). He types first; then he sees the model answer.
+const ASKS = [
+ { q: 'In your own words: how is the GCD like the "overlap" of two prime fingerprints?', model: 'The GCD uses only the primes both numbers share, each with the smaller power, like the overlap of two circles in a Venn diagram.' },
+ { q: 'When listing divisor pairs of a number, how do you know when to stop?', model: 'Stop when the smaller number of the pair passes √n. After that, the pairs just repeat in reverse order.' },
+ { q: 'Why does a perfect square have an odd number of divisors?', model: 'Divisors come in pairs, except the square root, which pairs with itself. So one divisor is left without a partner, making the count odd.' },
+ { q: 'Why does 2³ · 3² have (3 + 1)(2 + 1) divisors?', model: 'A divisor chooses how many 2s (0, 1, 2 or 3: 4 choices) and how many 3s (0, 1 or 2: 3 choices). By the multiplication principle that is 4 × 3 = 12.' },
+ { q: 'Explain how to find the GCD of 36 and 60 using prime factorizations.', model: '36 = 2² · 3² and 60 = 2² · 3 · 5. Take the primes they share, each with the smaller power: 2² · 3 = 12.' },
+ { q: 'Why does the LCM use the BIGGER power of each prime?', model: 'The LCM must contain each number completely, so it needs as many copies of each prime as the number that has the most.' },
+ { q: 'How do you decide whether a word problem needs the GCD or the LCM?', model: 'Splitting into equal groups or the largest possible size → GCD. Things happening together again or the smallest common amount → LCM.' }
+];
+lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+
 registerSet({
   id: '2026-12-02-divisors', kind: 'practice', warmupFrom: '2026-12-01-primes', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 2: Divisors, GCD & LCM', title: '🔢 Day 2: Divisors, GCD &amp; LCM',
