@@ -15,7 +15,7 @@
 
   function fail(text) {
     document.querySelector('.wrap').innerHTML =
-      `<div class="card"><h2>😕 ${text}</h2><p><a href="index.html">← Back to all sets</a></p></div>`;
+      `<div class="card"><h2>${/^(🔒|🎉)/u.test(text) ? '' : '😕 '}${text}</h2><p><a href="index.html">← Back to all quests</a></p></div>`;
   }
   window.registerSet = function (set) { SET = set; TEST = set.mode === 'test'; loadWarmup(init); };
 
@@ -698,6 +698,14 @@
 
   function init() {
     Q = SET.questions; KEY = AMC.key(SET.id); LIMIT = (SET.limitMin || 40) * 60; TEST = SET.mode === 'test';
+    // lessons are always open; real tests (catalog test: true) wait for their day so they stay a fair benchmark
+    const entry = (window.CATALOG || []).find(c => c.id === SET.id);
+    if (entry && entry.test && entry.date > AMC.today() && new URLSearchParams(location.search).get('all') !== '1') {
+      const [y, m, d] = entry.date.split('-').map(Number);
+      fail(`🔒 This real test opens on ${new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}. It's our benchmark, so take it fresh on test day!`);
+      return;
+    }
+    if (entry && entry.date) { $('notesBtn').href = 'notes/' + SET.id + '.pdf'; $('notesBtn').style.display = ''; }
     P = AMC.getProfile();
     if (SET.color) document.documentElement.style.setProperty('--blue', SET.color);
     document.title = SET.titleText || 'Math Practice';
@@ -707,7 +715,7 @@
       (cards.length ? `<div class="lesson">${WARM.length ? `<b>🧠 First: ${WARM.length} warm-up questions from yesterday</b> (from memory, no peeking!)<br><br>` : ''}
         <b>📘 Today's lesson (${cards.length} cards, about 12–15 min):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
         <span class="small">🐢 <b>Take your time:</b> each card unlocks "Next" only after you've had time to read it. Answer each ✋ check, and at the end write the key ideas in your own words. That's what makes it stick! Finish the lesson for +30 XP.
-        <br>📄 Like paper? <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener">Print today's lecture notes</a> and fill them in as you go.</span></div>`
+        <br>📄 <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener"><b>Open the lecture notes (PDF)</b></a> on screen, or print them and fill them in as you go. (The 📄 button at the top opens them any time.)</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
       (SET.boss ? `<div class="lesson">⚔️ <b>Boss battle!</b> Every problem you solve damages the ${SET.boss.icon || '🐉'} <b>${SET.boss.name}</b>. First-try solves hit hardest (💥 3), hints still hit (2), and learning from the solution hits for 1.</div>` : '');
     $('limitBanner').textContent = `⏰ ${SET.limitMin} minutes! ${SET.limitNote || 'That\'s the time for this set.'} ${TEST ? 'Finish your last answers and tap 🏁.' : 'Great effort. Keep going if you want.'}`;
