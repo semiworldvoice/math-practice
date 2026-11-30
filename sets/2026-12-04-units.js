@@ -143,6 +143,18 @@ const Q = [
 
 [0,2,2,4,3,5,5,4].forEach((r, i) => { Q[i].ref = r + 1; });   // which lesson card each problem uses
 
+// Typed concept questions (one per lesson card, same order as lessonCards). He types first; then he sees the model answer.
+const ASKS = [
+ { q: 'Why must the last digits of powers repeat in a cycle?', model: 'Each last digit depends only on the previous last digit, and there are only 10 possible digits. So some digit must come back, and from then on the pattern repeats.' },
+ { q: 'Why does only the last digit matter when you find the units digit of 38 × 47?', model: '38 × 47 = (30 + 8)(40 + 7). Every part except 8 × 7 is a multiple of 10, so it can\'t change the last digit.' },
+ { q: 'Write the cycle of last digits for powers of 3 and explain how you found it.', model: '3, 9, 7, 1. Keep multiplying only the last digit by 3: 3, 9, 27 → 7, 21 → 1, then 3 again.' },
+ { q: 'Explain the 3 steps for finding the units digit of 7²⁰²⁶.', model: '1) The cycle is 7, 9, 3, 1 (length 4). 2) 2026 ÷ 4 leaves remainder 2. 3) Take the 2nd digit of the cycle: 9.' },
+ { q: 'If the exponent divided by 4 leaves remainder 0, which digit of the cycle do you use, and why?', model: 'The LAST digit of the cycle, because a whole number of full cycles has finished.' },
+ { q: 'What is the units digit of any power of 6, and why?', model: 'Always 6, because 6 × 6 = 36 ends in 6 again, so the last digit never changes.' },
+ { q: 'Why does every factorial from 5! onward end in 0?', model: 'From 5! on, every factorial contains both 2 and 5 as factors, and 2 × 5 = 10.' }
+];
+lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+
 registerSet({
   id: '2026-12-04-units', kind: 'practice', warmupFrom: '2026-12-03-remainders', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 4: Units Digits & Cycles', title: '🔚 Day 4: Units Digits &amp; Cycles',
