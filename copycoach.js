@@ -6,6 +6,10 @@
   btn.className = 'copycoach'; btn.textContent = '📋 Copy for Coach';
   btn.title = 'Copies this problem or lesson card (without the answer) so you can paste it into your Coach chat';
   document.body.appendChild(btn);
+  const how = document.createElement('a');
+  how.className = 'copycoach-how'; how.href = 'coach.html'; how.target = '_blank'; how.rel = 'noopener';
+  how.textContent = '❓ How?'; how.title = 'How to ask Coach Owl in Cursor';
+  document.body.appendChild(how);
 
   function text() {
     const ctx = window.MQ ? MQ.contextPublic() : '';
@@ -27,6 +31,6 @@
   // only on lesson and problem screens, and never during a real test
   setInterval(() => {
     const onWork = ['lesson', 'quiz', 'results'].some(id => { const e = document.getElementById(id); return e && e.classList.contains('on'); });
-    btn.style.display = (onWork && !(window.MQ && MQ.testRunning())) ? '' : 'none';
+    btn.style.display = how.style.display = (onWork && !(window.MQ && MQ.testRunning())) ? '' : 'none';
   }, 700);
 })();
