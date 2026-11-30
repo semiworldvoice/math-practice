@@ -259,7 +259,7 @@
       $('askSave').onclick = saveAsk;
     }
     $('cardBack').style.visibility = k === 0 ? 'hidden' : 'visible';
-    $('lessonSkip').style.display = (S.lesson.done || S.replay) ? '' : 'none';
+    $('lessonSkip').style.display = '';
     updateNextBtn();
     clearInterval(cardTick); cardTick = setInterval(updateNextBtn, 1000);
     renderHUD(); save();
@@ -310,7 +310,17 @@
   }
   function cardNext() {
     if (cardLeft() > 0) return;
+    // jump mode: after the warm-up questions, go straight to the problems
+    if (S.lesson.jump && !S.lesson.done && S.lesson.card + 1 >= WARM.length) { S.lesson.jump = false; S.lesson.card = WARM.length; save(); show('quiz'); go(S.cur); return; }
     S.lesson.card++; renderCard();
+  }
+  // '⚡ Skip the lesson': still does yesterday's warm-up (our memory measure), then the problems. The lesson stays available.
+  function jumpToProblems() {
+    if (S.finished) { showResults(); return; }
+    if (!S.started) { const keepSound = S.sound; S = fresh(); S.sound = keepSound; S.started = true; nudged = {}; }
+    if (!S.lesson.done) S.lesson.skipped = true;
+    if (WARM.length && S.lesson.card < WARM.length && !S.lesson.done) { S.lesson.jump = true; show('lesson'); renderCard(); return; }
+    save(); show('quiz'); go(S.cur);
   }
   // Final step: write the key ideas in your own words (active recall). Shown to the parent in the results email.
   function renderRecap() {
@@ -333,7 +343,7 @@
     box.oninput = check; check();
     btn.onclick = finishLesson;
     $('cardBack').style.visibility = 'visible';
-    $('lessonSkip').style.display = (S.lesson.done || S.replay) ? '' : 'none';
+    $('lessonSkip').style.display = '';
   }
   function finishLesson() {
     $('cardNext').onclick = cardNext;
@@ -341,7 +351,8 @@
       S.lesson.done = true;
       if (!S.replay) { gainXP(30, '· lesson complete'); P.lessons = (P.lessons || 0) + 1; AMC.saveProfile(P); if (P.lessons >= 3) badge('scholar'); }
     }
-    save(); show('quiz'); go(S.cur);
+    save();
+    if (S.finished) showResults(); else { show('quiz'); go(S.cur); }
   }
   // Warm-up: 3 check questions from yesterday's lesson (set.warmupFrom), answered from memory, no reading timer.
   function loadWarmup(then) {
@@ -674,6 +685,7 @@
       concepts: Object.keys(typed).map(Number).sort((a, b) => a - b).filter(k => all[k] && all[k].ask).map(k => ({
         card: plain(all[k].title), q: plain(all[k].ask.q), a: typed[k].a, words: typed[k].words, sec: typed[k].sec })),
       lessonMin: Math.round((L.sec || 0) / 6) / 10,
+      lessonSkipped: !!(L.skipped && !L.done),
       warmup: warmIdx.length ? `${warmIdx.filter(ft).length}/${warmIdx.length}` : '',
       checks: todayIdx.length ? `${todayIdx.filter(ft).length}/${todayIdx.length}` : '',
       recap: (L.recap || '').slice(0, 800)
@@ -707,7 +719,7 @@
       <tr><th>Problems with 2+ wrong guesses</th><td>${sm.guessed}</td></tr>`;
     rows += `<tr><th>Problems taking over 3 minutes</th><td>${sm.slow}</td></tr><tr><th>Time on problems</th><td>${fmt(S.elapsed)}</td></tr>`;
     const ls = lessonStats();
-    if (LCARDS().length) rows += `<tr><th>Time on the lesson</th><td>${ls.lessonMin} min</td></tr>` +
+    if (LCARDS().length) rows += (ls.lessonSkipped ? `<tr><th>Lesson</th><td><b>⚡ Skipped</b>: went straight to the problems (the lesson is still available)</td></tr>` : '') + `<tr><th>Time on the lesson</th><td>${ls.lessonMin} min</td></tr>` +
       (ls.warmup ? `<tr><th>Warm-up from yesterday (remembered on 1st try)</th><td><b>${ls.warmup}</b></td></tr>` : '') +
       (ls.checks ? `<tr><th>Lesson checks right on 1st try</th><td>${ls.checks}</td></tr>` : '') +
       (ls.recap ? `<tr><th>His "explain it back"</th><td><i>${ls.recap.replace(/</g, '&lt;')}</i></td></tr>` : '') +
@@ -735,6 +747,7 @@
       qt += `<tr><td>${i + 1}</td><td>${s ? s.name : (SET.topics[q.t] || q.t)}</td><td>${res}</td><td>${ans}</td><td>${Math.min(r.hints, 2)}${r.hints >= 3 ? ' + solution' : ''}</td><td>${fmt(r.time)}</td>${SET.kind === 'amc10' ? `<td>${amcPoints(i)}</td>` : ''}</tr>`;
     });
     $('qTable').innerHTML = qt + '</table>';
+    $('lessonLaterBtn').style.display = (LCARDS().length && !TEST && !S.lesson.done) ? '' : 'none';
     show('results');
   }
 
@@ -791,7 +804,11 @@
     };
     $('cardNext').onclick = cardNext;
     $('cardBack').onclick = () => { if (S.lesson.card > 0) { S.lesson.card--; renderCard(); } };
-    $('lessonSkip').onclick = () => { show('quiz'); go(S.cur); };
+    $('lessonSkip').onclick = () => { if (!S.lesson.done) S.lesson.skipped = true; S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; save(); if (S.finished) showResults(); else { show('quiz'); go(S.cur); } };
+    $('jumpBtn').onclick = jumpToProblems;
+    $('jumpBtn').style.display = (LCARDS().length && !TEST && !S.finished) ? '' : 'none';
+    if (LCARDS().length && !TEST && !S.started) $('goBtn').textContent = '📘 Start with the lesson →';
+    $('lessonLaterBtn').onclick = () => { S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; startLesson(); };
     $('hintBtn').onclick = hint;
     $('skipBtn').onclick = skip;
     $('nextBtn').onclick = next;
