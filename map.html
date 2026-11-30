@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Skill Map</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>🗺 My AMC 8 Skill Map</h1>
+    <p class="big">These are <b>all the topics on the AMC 8</b>. Every problem you solve belongs to one of these skills. Get each one to 🟩 <b>Mastered</b>!</p>
+    <div id="legend" class="small"></div>
+    <div class="actions"><a class="btn ghost" href="index.html">🏠 Back to quests</a></div>
+  </div>
+  <div id="topics"></div>
+  <div class="card">
+    <h2>🏅 Badges</h2>
+    <div id="badges" class="badgerow" style="justify-content:flex-start"></div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="skills.js"></script>
+<script>
+(function () {
+  const P = AMC.getProfile();
+  document.getElementById('legend').innerHTML = AMC.MASTERY.map(m => `${m.icon} ${m.label}`).join(' &nbsp;→&nbsp; ') +
+    '<br>Mastery is based on your last 5 tries at a skill (first-try solves count most). 🟩 Mastered needs strong results on at least 2 different days, so come back and prove it!';
+  let html = '';
+  for (const t of Object.keys(SKILLS)) {
+    const T = SKILLS[t], codes = Object.keys(T.skills);
+    const levels = codes.map(c => AMC.masteryLevel(P.skills[c]));
+    const pct = Math.round(100 * levels.reduce((a, b) => a + b, 0) / (4 * codes.length));
+    html += `<div class="card"><h2>${T.icon} ${T.name} <span class="small">· ${T.amc}</span></h2>
+      <div class="mapbar"><div style="width:${pct}%"></div></div><span class="small">Topic progress: ${pct}%</span>
+      <div class="skillgrid" style="margin-top:10px">${codes.map((c, i) => {
+        const m = AMC.MASTERY[levels[i]], s = P.skills[c];
+        return `<div class="skillchip" style="border-color:${m.color}" title="${T.skills[c].idea.replace(/"/g, '&quot;')}">
+          <b>${T.skills[c].name}</b><br><span style="color:${m.color};font-weight:700">${m.icon} ${m.label}</span>
+          <span class="small">${s ? ' · ' + s.n + ' tries' : ''}</span>
+          <details><summary class="small">🔑 Key idea</summary><div class="small">${T.skills[c].idea}</div></details></div>`;
+      }).join('')}</div></div>`;
+  }
+  document.getElementById('topics').innerHTML = html;
+  document.getElementById('badges').innerHTML = Object.entries(AMC.BADGES).map(([id, b]) =>
+    `<span class="badgechip ${P.badges[id] ? '' : 'locked'}" title="${b.desc}">${P.badges[id] ? b.icon : '🔒'} ${b.name}</span>`).join('') +
+    '<p class="small" style="width:100%">Hover or tap a badge to see how to earn it.</p>';
+})();
+</script>
+</body>
+</html>
