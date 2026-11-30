@@ -195,7 +195,7 @@ registerSet({
   id: '2026-12-01-primes', kind: 'practice', warmupFrom: '2026-11-30-nt-intro', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 1: Primes & Divisibility', title: '🔢 Day 1: Primes &amp; Divisibility',
   limitNote: 'Time to wrap up today\'s set.',
-  intro: `<p class="big">Week 1 · Number Theory · Day 1. Read the lesson (about 5 min), then beat 10 problems. Reopen it any time with 📘.</p>`,
+  intro: `<p class="big">Week 1 · Number Theory · Day 1. Read the lesson, then beat 10 problems. Reopen it any time with 📘.</p>`,
   lessonCards,
   topics: TOPIC,
   questions: Q.map((q, i) => Object.assign(q, { skill: ['NT.primes','NT.primes','NT.divrules','NT.divrules','NT.primes','NT.divrules','NT.primes','NT.primes','NT.divrules','NT.primes'][i] }))
