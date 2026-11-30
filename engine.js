@@ -440,10 +440,12 @@
     $('limitBanner').style.display = (!S.finished && S.warned) ? 'block' : 'none';
     $('finishBtn').textContent = S.finished ? '📋 Back to results' : (TEST ? '🏁 Finish the test' : '🏁 I\'m done, show results');
     $('soundBtn').textContent = S.sound ? '🔊' : '🔇';
-    $('clock').textContent = fmt(S.elapsed);
+    $('clock').textContent = fmt(S.elapsed); $('clock').style.display = timedSet() ? '' : 'none';
     renderDots(); renderHUD();
     save();
   }
+  // only real tests / full diagnostics show a clock and a time limit; daily practice has no time pressure
+  const timedSet = () => TEST || SET.kind === 'amc8' || SET.kind === 'amc10';
   const hasHints = p => Array.isArray(p.h) && p.h.length >= 2;
 
   // ---------------------------------------------------------------- actions
@@ -713,7 +715,7 @@
     const cards = CARDS();
     $('intro').innerHTML = (SET.intro || '') +
       (cards.length ? `<div class="lesson">${WARM.length ? `<b>🧠 First: ${WARM.length} warm-up questions from yesterday</b> (from memory, no peeking!)<br><br>` : ''}
-        <b>📘 Today's lesson (${cards.length} cards, about 12–15 min):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
+        <b>📘 Today's lesson (${cards.length} cards):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
         <span class="small">🐢 <b>Take your time:</b> each card unlocks "Next" only after you've had time to read it. Answer each ✋ check, and at the end write the key ideas in your own words. That's what makes it stick! Finish the lesson for +30 XP.
         <br>📄 <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener"><b>Open the lecture notes (PDF)</b></a> on screen, or print them and fill them in as you go. (The 📄 button at the top opens them any time.)</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
@@ -769,7 +771,7 @@
       if (!$('quiz').classList.contains('on') || paused || document.hidden || S.finished || $('lessonModal').style.display === 'flex') return;
       S.elapsed++; const r = S.q[S.cur]; r.time++;
       $('clock').textContent = fmt(S.elapsed);
-      if (S.elapsed >= LIMIT && !S.warned) { S.warned = true; $('limitBanner').style.display = 'block'; tone(523, 0.2); tone(659, 0.3, 0.2); }
+      if (S.elapsed >= LIMIT && !S.warned && timedSet()) { S.warned = true; $('limitBanner').style.display = 'block'; tone(523, 0.2); tone(659, 0.3, 0.2); }
       // time-management nudge: on the real test, a stuck problem should be skipped
       if (!r.solved && r.time === (TEST ? 150 : 180) && !nudged[S.cur]) {
         nudged[S.cur] = true;
