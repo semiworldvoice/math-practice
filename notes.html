@@ -40,8 +40,7 @@ window.fr = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span
     if (!set) { doc.textContent = 'Set not found.'; return; }
     const finish = prev => {
       const cards = set.lessonCards || [];
-      const [y, m, d] = id.slice(0, 10).split('-').map(Number);
-      const day = isNaN(y) ? '' : new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      const day = '';   // no date: the plan is a queue (an unfinished quest is repeated), so planned dates can slide
       let h = `<h1>${set.title}</h1><div class="sub">Math Quest · Daily Lecture Notes${day ? ' · ' + day : ''} · Name: ______________________</div>`;
       if (cards.length) {
         h += `<div class="focus"><b>🎯 Today's focus.</b> By the end of today you should be able to:<ol>${cards.map(c => `<li>${c.title.replace(/^\d+\.\s*/, '')}</li>`).join('')}</ol>
