@@ -40,37 +40,49 @@
         <span class="small">${P.xp} XP · ${lp.need - lp.into} XP to Level ${lp.L + 1}</span></div>
       <div class="pill" style="font-size:18px">🔥 ${streakAlive ? P.streak : 0}-day streak</div>
       <div class="pill" style="font-size:18px">🏅 ${nBadges}/${totalBadges} badges</div>
+      <div class="pill" style="font-size:18px">⏳ ${Math.max(0, Math.round((new Date('2027-01-21T12:00:00') - new Date(today + 'T12:00:00')) / 864e5))} days to AMC 8</div>
     </div>
     ${P.lastDay === today ? '<p class="small">✅ Today\'s streak is safe. Nice!</p>' : streakAlive && P.streak ? '<p class="small">⚠️ Finish a quest today to keep your streak alive!</p>' : ''}`;
 
   // quest list in plan order. Every lesson is open (explore ahead anytime); only real tests (test: true) wait for their day.
   const items = CATALOG.slice().sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   const dated = items.filter(x => x.date), bonus = items.filter(x => !x.date);
+  // repeat rule (same queue as the daily email): the oldest unfinished quest comes first,
+  // where "unfinished" also means the lesson was skipped. Real tests always take their own day.
+  const lessonSkippedOf = s => { const st = AMC.load(s.id); return !!(st && st.finished && st.lesson && st.lesson.skipped && !st.lesson.done); };
+  const unfinished = s => { const st = AMC.load(s.id); return !(st && st.finished) || lessonSkippedOf(s); };
+  const testToday = dated.find(s => s.date === today && s.test);
+  const current = testToday || dated.find(s => !s.test && s.date <= today && unfinished(s)) || dated.find(s => s.date === today);
+  const currentId = current ? current.id : null;
   const isLocked = s => !!(s.test && s.date && s.date > today && !unlockAll);
   const notesLink = s => s.date ? `<div class="set-links"><a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 Lecture notes (PDF)</a></div>` : '';
   function card(s) {
     const st = AMC.load(s.id);
     const locked = isLocked(s);
-    const isToday = s.date === today, future = s.date && s.date > today;
+    const isToday = s.id === currentId, future = s.date && s.date > today;
     let badge;
     if (locked) badge = `<span class="badge">🔒 Real test: opens ${pretty(s.date)}</span>`;
     else if (st && st.finished) badge = `<span class="badge done">✅ Done${st.summary ? ' · ⭐ ' + st.summary.stars : ''}</span>`;
     else if (st && st.started) badge = `<span class="badge prog">▶ Continue</span>`;
     else if (future) badge = `<span class="badge">🧭 Explore early →</span>`;
     else badge = `<span class="badge go">Start →</span>`;
-    const when = s.date ? (isToday ? '⭐ Today' : (future ? 'Planned for ' : '') + pretty(s.date)) : 'Bonus · anytime';
-    return `<div class="set-wrap"><a class="set-item ${locked ? 'locked' : ''} ${isToday ? 'today' : ''}" ${locked ? '' : `href="play.html?set=${encodeURIComponent(s.id)}"`}>
+    const when = s.date ? (isToday ? (lessonSkippedOf(s) ? '📘 Up next: finish the lesson you skipped' : s.date === today ? '⭐ Today' : '🔁 Up next: finish this one first')
+      : (future ? 'Planned for ' : '') + pretty(s.date)) : 'Bonus · anytime';
+    if (isToday && lessonSkippedOf(s)) badge = `<span class="badge go">📘 Do the lesson →</span>`;
+    else if (lessonSkippedOf(s)) badge = `<span class="badge prog">📘 Lesson still to do</span>`;
+    const href = lessonSkippedOf(s) ? `play.html?set=${encodeURIComponent(s.id)}&lesson=1` : `play.html?set=${encodeURIComponent(s.id)}`;
+    return `<div class="set-wrap"><a class="set-item ${locked ? 'locked' : ''} ${isToday ? 'today' : ''}" ${locked ? '' : `href="${href}"`}>
       <div><div class="set-date">${when}</div><div class="set-title">${s.title}</div><div class="small">${s.info || ''}</div></div>${badge}</a>${notesLink(s)}</div>`;
   }
   // quest map: the road of daily quests, oldest → newest
   const road = dated.slice().reverse();
   let mapHTML = '<div class="card"><h2 style="margin-bottom:0">🗺 Quest Road</h2><div class="qmap">';
   road.forEach((s, i) => {
-    const st = AMC.load(s.id), done = st && st.finished, locked = isLocked(s), isToday = s.date === today;
+    const st = AMC.load(s.id), done = st && st.finished && !lessonSkippedOf(s), locked = isLocked(s), isToday = s.id === currentId;
     const icon = done ? '✅' : (Array.from(s.title)[0] || '⭐');
     const [y, m, d] = s.date.split('-').map(Number), lbl = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
     if (i) mapHTML += `<div class="qline ${done ? 'done' : ''}"></div>`;
-    mapHTML += `<a class="qnode ${done ? 'done' : ''} ${locked ? 'locked' : ''} ${isToday ? 'today' : ''}" ${locked ? '' : `href="play.html?set=${encodeURIComponent(s.id)}"`} title="${s.title.replace(/"/g, '&quot;')}"><div class="dotq">${locked ? '🔒' : icon}</div><div class="ql">${isToday ? 'TODAY' : lbl}</div></a>`;
+    mapHTML += `<a class="qnode ${done ? 'done' : ''} ${locked ? 'locked' : ''} ${isToday ? 'today' : ''}" ${locked ? '' : `href="play.html?set=${encodeURIComponent(s.id)}"`} title="${s.title.replace(/"/g, '&quot;')}"><div class="dotq">${locked ? '🔒' : icon}</div><div class="ql">${isToday ? (s.date === today ? 'TODAY' : 'NEXT') : lbl}</div></a>`;
   });
   mapHTML += '</div></div>';
   const due = AMC.reviewDue(P).length, waiting = (P.review || []).length;
