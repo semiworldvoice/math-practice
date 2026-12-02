@@ -216,6 +216,17 @@
   const wc = t => String(t || '').trim().split(/\s+/).filter(Boolean).length;
   const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const typedOf = () => (S.lesson.typed || (S.lesson.typed = {}));
+  // typed answers must look like real sentences (stops "hjbhbbm jkjbjk" button-mashing)
+  const COMMON = new Set('the a an is are was it its of to and or in on for with that this these those you your i we they he she be by as at from if then so but not no yes can will would should must because when what why how which who number numbers divide divides divisible divisor divisors remainder remainders prime primes factor factors multiple multiples digit digits even odd sum equals equal times plus minus add each every only one two three there them has have had do does did my me our more less than into out up down'.split(' '));
+  function looksReal(t) {
+    const w = String(t || '').toLowerCase().replace(/[^a-z0-9\s'’]/g, ' ').split(/\s+/).filter(Boolean);
+    if (w.length < 4) return false;
+    const letters = w.filter(x => /[a-z]/.test(x));
+    const okShape = letters.filter(x => x.length <= 18 && /[aeiouy]/.test(x) && !/(.)\1\1/.test(x)).length;
+    if (okShape < Math.ceil(letters.length * 0.75)) return false;
+    if (new Set(w).size < w.length * 0.5) return false;
+    return w.filter(x => COMMON.has(x)).length >= 2;
+  }
   let cardTick = null;
   function startLesson() { S.started = true; show('lesson'); renderCard(); }
   function renderCard() {
@@ -252,9 +263,9 @@
       const ta = $('askText');
       ta.onkeydown = e => e.stopPropagation();
       ta.oninput = () => {
-        const n = wc(ta.value);
-        $('askSave').disabled = cardLeft() > 0 || n < 4;
-        $('askHint').textContent = n < 4 ? `${n}/4 words…` : '👍 Ready to save';
+        const n = wc(ta.value), real = looksReal(ta.value);
+        $('askSave').disabled = cardLeft() > 0 || !real;
+        $('askHint').textContent = n < 4 ? `${n}/4 words…` : !real ? '✍️ Write it in real words, like telling a friend.' : '👍 Ready to save';
       };
       $('askSave').onclick = saveAsk;
     }
@@ -278,7 +289,7 @@
     if (needTyped && ta) {
       ta.disabled = left > 0;
       ta.placeholder = left > 0 ? `📖 Read the card first… the answer box opens in ${left}s` : 'Type your answer in your own words (at least 4 words)…';
-      if ($('askSave')) $('askSave').disabled = left > 0 || wc(ta.value) < 4;
+      if ($('askSave')) $('askSave').disabled = left > 0 || !looksReal(ta.value);
     }
     // multiple-choice buttons wait for the reading pause too
     document.querySelectorAll('#cardCheck .checkbox .choice').forEach(b => { const i = +b.dataset.i; b.disabled = left > 0 || st.ok || (st.wrong || []).includes(i); });
@@ -291,7 +302,7 @@
   }
   function saveAsk() {
     const k = S.lesson.card, ta = $('askText'); if (!ta || cardLeft() > 0) return;
-    const a = ta.value.trim(); if (wc(a) < 4) return;
+    const a = ta.value.trim(); if (!looksReal(a)) return;
     typedOf()[k] = { a: a.slice(0, 600), words: wc(a), sec: S.lesson.read[k] || 0 };
     tone(660, .1); tone(880, .15, .08);
     if (!S.replay) gainXP(3, '· explained');
@@ -336,9 +347,9 @@
     const check = () => {
       const t = box.value.trim(), w = t.split(/\s+/).filter(Boolean).length;
       S.lesson.recap = t; save();
-      const ok = w >= 12 || S.lesson.done || S.replay;
+      const ok = (w >= 12 && looksReal(t)) || S.lesson.done || S.replay;
       btn.disabled = !ok;
-      btn.textContent = ok ? '🎓 Finish lesson → start the quest' : `✍️ Keep writing… (${w}/12 words)`;
+      btn.textContent = ok ? '🎓 Finish lesson → start the quest' : (w >= 12 ? '✍️ Write it in real words, like telling a friend' : `✍️ Keep writing… (${w}/12 words)`);
     };
     box.oninput = check; check();
     btn.onclick = finishLesson;
@@ -350,6 +361,12 @@
     if (!S.lesson.done) {
       S.lesson.done = true;
       if (!S.replay) { gainXP(30, '· lesson complete'); P.lessons = (P.lessons || 0) + 1; AMC.saveProfile(P); if (P.lessons >= 3) badge('scholar'); }
+    }
+    // lesson finished AFTER the results were sent: report it, so the daily email stops re-sending this quest
+    if (S.finished && S.sent && !S.lateSent && !S.replay) {
+      S.lateSent = true;
+      const pl = payload(summary()); pl.uid = S.uid + '-L'; pl.mode = 'lesson-late'; pl.questions = []; pl.headline += ' · 📘 lesson finished later';
+      AMC.queue(pl);
     }
     save();
     if (S.finished) showResults(); else { show('quiz'); go(S.cur); }
@@ -435,6 +452,7 @@
     $('qtext').innerHTML = questionHTML(p);
     const review = TEST && S.finished;
     const locked = !TEST && !r.solved && r.wrong.length >= 2 && r.hints === 0 && hasHints(p);
+    const lockC = locked ? lockCardOf(p) : null;
     $('choices').innerHTML = p.c.map((c, k) => {
       let cls = 'choice';
       if (TEST && !S.finished) { if (r.answer === k) cls += ' picked'; }
@@ -452,6 +470,7 @@
     let help = '';
     const learning = !TEST || S.finished;
     if (learning) {
+      if (lockC) help += `<div class="solbox"><b>📘 Read this lesson card first (20 seconds), then the 💡 hint opens:</b><h3 style="margin:8px 0 2px">${lockC.title}</h3><div class="lecture">${lockC.html}</div></div>`;
       if (r.hints >= 1 || r.wrong.length >= 2 || r.solved) help += skillBox(p, r.hints >= 1 || r.wrong.length >= 2);
       if (r.hints >= 1 && p.h) help += `<div class="hintbox"><b>💡 Hint 1:</b> ${p.h[0]}</div>`;
       if (r.hints >= 2 && p.h) help += `<div class="hintbox"><b>💡 Hint 2:</b> ${p.h[1]}</div>`;
@@ -472,7 +491,7 @@
         $('allStepsBtn').onclick = () => { stepShown[i] = steps.length; render(); };
       }
       let fb = msg;
-      if (!fb && locked) fb = '🧠 Two misses. Guessing won\'t crack this one. Read the 💡 hint, then try again!';
+      if (!fb && locked) fb = lockC ? '🧠 Two misses. Guessing won\'t crack this one. Read the lesson card below, then the 💡 hint opens.' : '🧠 Two misses. Guessing won\'t crack this one. Read the 💡 hint, then try again!';
       if (!fb && r.hints >= 3 && !r.solved && steps.length) fb = nShow < steps.length
         ? '👇 Read one step at a time. Can you finish it yourself before showing the next step?'
         : '👆 Now you know how. Tap the right answer to lock it in!';
@@ -488,7 +507,8 @@
     const canHint = learning && !r.solved && r.hints < 3 && (hasHints(p) || p.real);
     hb.style.display = canHint ? '' : 'none';
     hb.textContent = !hasHints(p) ? '📖 See the solution ↗' : r.hints === 0 ? '💡 Hint' : r.hints === 1 ? '💡 Another hint' : '📖 Show me how';
-    hb.classList.toggle('pulse', locked);
+    hb.classList.toggle('pulse', locked && !lockC);
+    if (lockC) { const left = Math.max(0, 20 - (r.lockSec || 0)); hb.disabled = left > 0; if (left > 0) hb.textContent = `📘 Read the card… ${left}s`; } else hb.disabled = false;
     $('skipBtn').style.display = (!TEST && r.solved) ? 'none' : '';
     $('skipBtn').textContent = TEST && !S.finished ? 'Next →' : 'Skip for now →';
     $('nextBtn').style.display = (!TEST && r.solved) || (review && r.solved) ? '' : 'none';
@@ -504,6 +524,7 @@
   }
   // only real tests / full diagnostics show a clock and a time limit; daily practice has no time pressure
   const timedSet = () => TEST || SET.kind === 'amc8' || SET.kind === 'amc10';
+  const lockCardOf = p => (p.card || (p.ref !== undefined ? CARDS()[p.ref] : null)) || null;
   const hasHints = p => Array.isArray(p.h) && p.h.length >= 2;
 
   // ---------------------------------------------------------------- actions
@@ -537,6 +558,7 @@
   function hint() {
     const i = S.cur, p = Q[i], r = S.q[i];
     if (r.solved || r.hints >= 3) return;
+    if (!TEST && r.wrong.length >= 2 && r.hints === 0 && lockCardOf(p) && (r.lockSec || 0) < 20) return;   // read the card first
     if (!r.first) r.first = 'hint';
     if (!hasHints(p) && p.real) { r.hints = 3; window.open(p.real.url + '#Solution', '_blank', 'noopener'); render(); return; }
     r.hints++; msg = ''; tone(523, 0.12);
@@ -687,8 +709,8 @@
         card: plain(all[k].title), q: plain(all[k].ask.q), a: typed[k].a, words: typed[k].words, sec: typed[k].sec })),
       lessonMin: Math.round((L.sec || 0) / 6) / 10,
       lessonSkipped: !!(L.skipped && !L.done),
-      warmup: warmIdx.length ? `${warmIdx.filter(ft).length}/${warmIdx.length}` : '',
-      checks: todayIdx.length ? `${todayIdx.filter(ft).length}/${todayIdx.length}` : '',
+      warmup: warmIdx.length ? `${warmIdx.filter(ft).length} of ${warmIdx.length}` : '',
+      checks: todayIdx.length ? `${todayIdx.filter(ft).length} of ${todayIdx.length}` : '',
       recap: (L.recap || '').slice(0, 800)
     };
   }
@@ -840,6 +862,10 @@
       }
       if (!$('quiz').classList.contains('on') || paused || document.hidden || S.finished || $('lessonModal').style.display === 'flex') return;
       S.elapsed++; const r = S.q[S.cur]; r.time++;
+      if (!TEST && !r.solved && r.wrong.length >= 2 && r.hints === 0 && lockCardOf(Q[S.cur]) && hasHints(Q[S.cur])) {   // reading the card after two misses
+        r.lockSec = (r.lockSec || 0) + 1; const hb = $('hintBtn'), left = Math.max(0, 20 - r.lockSec);
+        hb.disabled = left > 0; hb.textContent = left > 0 ? `📘 Read the card… ${left}s` : '💡 Hint';
+      }
       $('clock').textContent = fmt(S.elapsed);
       if (S.elapsed >= LIMIT && !S.warned && timedSet()) { S.warned = true; $('limitBanner').style.display = 'block'; tone(523, 0.2); tone(659, 0.3, 0.2); }
       // time-management nudge: on the real test, a stuck problem should be skipped
@@ -854,6 +880,12 @@
       $('resumeBtn').style.display = '';
       $('resumeBtn').textContent = S.finished ? 'See my results' : 'Continue where I stopped';
       $('goBtn').textContent = 'Start over';
+    }
+    // email link "&lesson=1" (repeat rule): open the lesson he skipped
+    if (new URLSearchParams(location.search).get('lesson') === '1' && LCARDS().length && !TEST && !S.lesson.done) {
+      S.lesson.jump = false; if (S.finished) S.lesson.card = WARM.length;   // problems already done: start at the first lesson card
+      const ty = typedOf(); Object.keys(ty).forEach(k => { if (!looksReal(ty[k].a)) delete ty[k]; });   // button-mashed answers must be redone
+      startLesson();
     }
     AMC.flush();
   }
