@@ -96,7 +96,7 @@ window.AMC = {
 
 // 👀 Parent preview: open any page with ?preview=1 once on YOUR device (it sticks; ?preview=0 turns it off).
 // Nothing is sent to the Google Sheet or emailed, and real tests are unlocked. Scores live in each browser,
-// so your preview scores are separate from Aaron's (his live only on his own computer and are never touched).
+// so your preview scores are separate from the student's (theirs live only on their own computer and are never touched).
 (function () {
   const q = new URLSearchParams(location.search).get('preview');
   try { if (q === '1') localStorage.setItem('mq_preview', '1'); else if (q === '0') localStorage.removeItem('mq_preview'); } catch (e) {}
@@ -105,7 +105,7 @@ window.AMC = {
   const show = () => {
     const b = document.createElement('div');
     b.style.cssText = 'position:sticky;top:0;z-index:999;background:#2b2140;color:#fff;padding:7px 12px;text-align:center;font:600 14px Segoe UI,Arial,sans-serif';
-    b.innerHTML = '👀 Parent preview on this device: nothing is sent or emailed, and the scores here are separate from Aaron\'s. <a href="?preview=0" style="color:#ffd76a">Turn off</a>';
+    b.innerHTML = '👀 Parent preview on this device: nothing is sent or emailed, and the scores here are separate from your student\'s. <a href="?preview=0" style="color:#ffd76a">Turn off</a>';
     document.body.prepend(b);
   };
   if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
