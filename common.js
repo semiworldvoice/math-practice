@@ -63,7 +63,9 @@ window.AMC = {
     mastered:   { icon: '🟩', name: 'Skill Master',      desc: 'Reach "Mastered" on any skill' },
     real_test:  { icon: '🎖️', name: 'Real Test Survivor', desc: 'Finish a full real AMC 8 under test conditions' },
     scholar:    { icon: '🎓', name: 'Scholar',           desc: 'Finish 3 lessons' },
-    boss_slayer:{ icon: '🐉', name: 'Boss Slayer',       desc: 'Defeat a boss in a boss battle' }
+    boss_slayer:{ icon: '🐉', name: 'Boss Slayer',       desc: 'Defeat a boss in a boss battle' },
+    real_deal:  { icon: '🏆', name: 'The Real Deal',     desc: 'Solve a real past AMC 8 problem alone on the first try' },
+    real10:     { icon: '🥇', name: 'Contest Ready',     desc: 'Solve 10 real past AMC 8 problems alone on the first try' }
   },
   award(p, id, list) { if (!p.badges[id]) { p.badges[id] = this.today(); if (list) list.push(id); return true; } return false; },
 
