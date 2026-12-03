@@ -148,3 +148,5 @@ figure { margin:10px 0 0; }
 .coachin input { font-size:15px; padding:6px 8px; border:2px solid #d5d0ec; border-radius:10px; }
 .coachnote { font-size:11.5px; color:#7a7f95; padding:0 10px 8px; }
 @media print { .noprint { display:none !important; } body { background:#fff; } .card { box-shadow:none; padding:8px 0; } }
+.realframe { display: block; width: 100%; height: 460px; margin: 10px 0 6px; border: 1px solid #e5c97a; border-radius: 10px; background: #fff; }
+@media (max-width: 600px) { .realframe { height: 380px; } }
