@@ -8,6 +8,43 @@ window.AMC = {
   today() { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); },
   addDays(iso, n) { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1, d + n), p = k => String(k).padStart(2, '0'); return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()); },
   reviewDue(p) { const t = this.today(); return (p.review || []).filter(r => r.due <= t); },
+  // trained AMC 8 pace (seconds) for a problem of difficulty d ≈ its problem number: 10 × 60 + 10 × 100 + 5 × 150 s ≈ 39 of the 40 minutes
+  paceGoal(d) { return d <= 10 ? 60 : d <= 20 ? 100 : 150; },
+  // 🎯 the habit panel he sees (results page: curId = this round; home page: curId = null). Data: profile.habits (engine.js recordHabit).
+  habitHTML(p, curId) {
+    const H = p.habits || []; if (!H.length) return '';
+    const per10 = xs => { const n = xs.reduce((a, x) => a + x.n, 0); return n ? Math.round(10 * xs.reduce((a, x) => a + x.quick, 0) / n * 10) / 10 : null; };
+    const cur = curId ? H.find(x => x.id === curId) : null;
+    const prev = H.filter(x => x !== cur), recent = H.slice(-3), before = H.slice(-6, -3);
+    const qNow = per10(recent), qWas = per10(before);
+    const trail = H.slice(-10).map(x => x.quick === 0 ? '🟢' : x.quick === 1 ? '🟡' : '🔴').join('');
+    let out = '', cheers = [];
+    if (cur) {
+      out += `<div>🐢 <b>Quick guesses this ${cur.real ? 'round' : 'quest'}:</b> ${cur.quick} of ${cur.n} problem${cur.n === 1 ? '' : 's'} <span class="small">(a wrong pick in under 20 seconds)</span></div>`;
+      const pq = per10(prev.slice(-3));
+      if (cur.quick === 0 && cur.n >= 3) cheers.push('🎉 Zero quick guesses! You read, you thought, then you picked. That\'s exactly how champions work.');
+      else if (pq !== null && 10 * cur.quick / cur.n < pq - 0.5) cheers.push(`🎉 Fewer quick guesses than your last rounds. Your careful thinking is paying off!`);
+    }
+    if (qWas !== null) {
+      if (qNow < qWas - 0.3) cheers.push(`📉 Quick guesses are going down: ${qWas} → <b>${qNow}</b> per 10 problems. Awesome improvement!`);
+      else if (qNow > qWas + 0.3) out += `<div>📈 Quick guesses went up a bit (${qWas} → ${qNow} per 10 problems). Try this: read it twice, write what it asks, then tap.</div>`;
+      else out += `<div>🐢 Quick guesses: about <b>${qNow}</b> per 10 problems lately. Goal: 0!</div>`;
+    } else if (!cur) out += `<div>🐢 Quick guesses lately: about <b>${qNow}</b> per 10 problems. Goal: 0!</div>`;
+    out += `<div class="trail" title="Last ${Math.min(10, H.length)} quests and rounds: green = no quick guesses">${trail}</div>`;
+    // ⏱ real AMC pace: time on solved problems ÷ trained pace (1.0× = test-ready)
+    const R = H.filter(x => x.real && x.pace), rNow = R.slice(-3), rWas = R.slice(-6, -3);
+    const avg = xs => xs.length ? Math.round(10 * xs.reduce((a, x) => a + x.pace, 0) / xs.length) / 10 : null;
+    const onPace = R.reduce((a, x) => a + (x.onPace || 0), 0), solved = R.reduce((a, x) => a + (x.solved || 0), 0);
+    if (R.length) {
+      const pNow = avg(rNow), pWas = avg(rWas), c = cur && cur.real && cur.pace ? Math.round(10 * cur.pace) / 10 : null;
+      out += `<div style="margin-top:6px">⏱ <b>Real AMC speed:</b> ${c !== null ? `this round you took <b>${c}×</b> the trained pace` : `lately about <b>${pNow}×</b> the trained pace`} <span class="small">(1× = test-ready)</span>.
+        Solved at trained pace so far: <b>${onPace}</b> of ${solved}.</div>`;
+      if (pWas !== null && pNow < pWas - 0.1) cheers.push(`🚀 You're getting faster on real AMC problems: ${pWas}× → <b>${pNow}×</b> the trained pace!`);
+      if (c !== null && c <= 1) cheers.push('⚡ Test-ready speed this round!');
+    }
+    out += `<div class="small" style="margin-top:6px">🎯 <b>The goal by January:</b> no quick guesses, and real problems at the trained pace (about 1 min for #1–10, 1:40 for #11–20, 2½ min for #21–25), so all 25 fit in the 40 minutes. Careful first; speed comes with training.</div>`;
+    return `<div class="habits"><h3>🎯 Your habits</h3>${cheers.map(x => `<div class="cheer">${x}</div>`).join('')}${out}</div>`;
+  },
   dayBefore(iso) { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1, d - 1), p = n => String(n).padStart(2, '0'); return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()); },
 
   // ------------------------------------------------------------------ game profile (XP, level, streak, badges, mastery)
