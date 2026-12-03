@@ -26,7 +26,95 @@
     tag.onerror = onerror; document.head.appendChild(tag); return tag;
   };
   if (setId === 'review') buildReview();
+  else if (setId === 'real') buildReal();
   else loadScript(setId, () => fail('That problem set was not found.'));
+
+  // ---------------------------------------------------------------- 🏆 Real AMC round: 5 real past AMC 8 problems on chosen skills
+  // play.html?set=real&from=<set id> (skills of that quest) or ?set=real&skills=NT.primes,NT.divrules.
+  // Picks adapt to his level per skill (P.real.lvl); problems he missed come back after 3 days (P.real.seen).
+  const REAL_N = 5;
+  const realInfo = pr => {
+    const [y, n] = pr.split('-').map(Number), name = y < 1999 ? 'AJHSME' : 'AMC_8';
+    const wiki = `https://artofproblemsolving.com/wiki/index.php/${y}_${name}_Problems`;
+    return { y, n, d: Math.max(1, n - (y < 1999 ? 3 : 0)),                     // difficulty ≈ problem number (the old AJHSME ran easier)
+      label: `${y} ${y < 1999 ? 'AJHSME (old AMC 8)' : 'AMC 8'} Problem ${n}`, url: `${wiki}#Problem_${n}`, sol: `${wiki}/Problem_${n}`,
+      hints: `https://live.poshenloh.com/past-contests/amc8/${y}/problem/${n}` };
+  };
+  function buildReal() {
+    const qs = new URLSearchParams(location.search), from = qs.get('from');
+    const want = (qs.get('skills') || '').split(',').filter(s => /^[A-Z]+\.[a-z0-9]+$/.test(s));
+    const tag = document.createElement('script'); tag.src = 'sets/realbank.js?v=' + (window.SITE_VERSION || '1');
+    tag.onerror = () => fail('The real-problem bank could not be loaded.');
+    tag.onload = () => {
+      const B = window.REAL_BANK, inBank = s => B.skills[s] && B.skills[s].length;
+      if (from && /^[a-z0-9-]+$/.test(from)) {
+        window.registerSet = s => {
+          let sk = [...new Set(s.questions.map(q => q.skill).filter(inBank))];
+          if (!sk.length) { const tops = new Set(s.questions.map(q => (q.skill || '').split('.')[0])); sk = Object.keys(B.skills).filter(k => tops.has(k.split('.')[0])); }
+          makeRound(B, sk.length ? sk : Object.keys(B.skills).filter(k => k.startsWith('NT.')), s.titleText);
+        };
+        loadScript(from, () => makeRound(B, want.filter(inBank), ''));
+      } else makeRound(B, want.filter(inBank), '');
+    };
+    document.head.appendChild(tag);
+  }
+  function makeRound(B, skills, fromTitle) {
+    if (!skills.length) { fail('Pick a topic for the real AMC round on the home page.'); return; }
+    const prof = AMC.getProfile(), today = AMC.today();
+    const R = prof.real = Object.assign({ n: 0, seen: {}, lvl: {}, cur: null }, prof.real || {});
+    const sameSkills = R.cur && R.cur.skills.join() === skills.join();
+    const curSt = R.cur ? AMC.load(R.cur.id) : null;
+    if (!(sameSkills && !(curSt && curSt.finished))) {
+      // new round: up to 2 earlier misses that are due again, then fresh problems closest to his level
+      const pool = []; skills.forEach(s => (B.skills[s] || []).forEach(pr => { if (!pool.some(x => x.pr === pr)) pool.push({ pr, skill: s }); }));
+      const target = skills.reduce((a, s) => a + (R.lvl[s] || 5), 0) / skills.length;
+      const seen = pr => R.seen[pr];
+      const retry = pool.filter(x => seen(x.pr) && seen(x.pr).best !== 'solo' && seen(x.pr).tries < 3 && AMC.addDays(seen(x.pr).day, 3) <= today)
+        .sort((a, b) => seen(a.pr).day.localeCompare(seen(b.pr).day)).slice(0, 2);
+      const fresh = pool.filter(x => !seen(x.pr)).sort((a, b) => Math.abs(realInfo(a.pr).d - target) - Math.abs(realInfo(b.pr).d - target) || realInfo(a.pr).d - realInfo(b.pr).d);
+      let picks = retry.concat(fresh.slice(0, REAL_N - retry.length));
+      if (picks.length < REAL_N) picks = picks.concat(pool.filter(x => seen(x.pr) && seen(x.pr).best !== 'solo' && !picks.includes(x)).slice(0, REAL_N - picks.length));
+      if (!picks.length) { fail('🎉 You have solved every real AMC problem we have on this topic! Pick another topic on the home page.'); return; }
+      picks.sort((a, b) => realInfo(a.pr).d - realInfo(b.pr).d);
+      R.n++; R.cur = { id: 'real-' + R.n, skills, picks, from: fromTitle || '' };
+      AMC.saveProfile(prof);
+    }
+    const names = skills.map(s => (skillInfo(s) || { name: s }).name);
+    const topics = {}; skills.forEach(s => { const t = s.split('.')[0]; topics[t] = (window.SKILLS[t] || { name: t }).name; });
+    const questions = R.cur.picks.map(x => {
+      const ri = realInfo(x.pr), si = skillInfo(x.skill), back = R.seen[x.pr];
+      return { t: x.skill.split('.')[0], skill: x.skill, pr: x.pr,
+        real: { label: ri.label, url: ri.url, sol: ri.sol },
+        q: `<div class="small">🗺 Skill: <b>${si ? si.name : x.skill}</b> · difficulty ${'●'.repeat(Math.min(5, Math.ceil(ri.d / 5)))}${'○'.repeat(5 - Math.min(5, Math.ceil(ri.d / 5)))}${back ? ' · 🔁 back for another try' : ''}</div>`,
+        c: ['', '', '', '', ''], a: 'ABCDE'.indexOf(B.keys[ri.y][ri.n - 1]),
+        h: [`🔑 <b>Which tool fits?</b> ${si ? si.idea : ''} Write down what the problem asks, then try the tool on paper.`,
+            `Open the <a href="${ri.hints}" target="_blank" rel="noopener">hints page ↗</a> and read <b>only the "Small hint"</b> (the answer is further down, so don't scroll!). Then try again here.`] };
+    });
+    SET = { id: R.cur.id, kind: 'practice', realRound: true, skills, limitMin: 40, color: '#b07800',
+      titleText: 'Real AMC round: ' + names.join(' + '), title: '🏆 Real AMC Round: ' + names.join(' + '),
+      intro: `<p class="big">These are <b>real problems from past AMC 8 contests</b>${R.cur.from ? `, on the same skills as <b>${R.cur.from}</b>` : ''}. This is what the real test feels like! 🏆</p>
+        <ul class="big"><li>Each problem opens in a new tab. Solve it on paper, then come back and tap the letter of your answer.</li>
+        <li>Stuck? 💡 Hint 1 = the key idea, Hint 2 = a small hint from a real coach. After that, read a full solution.</li>
+        <li>Problems are picked for <b>your</b> level: get them right and the next round gets harder. A miss comes back in a few days for another try.</li></ul>`,
+      topics, questions };
+    init();
+  }
+  // after a real round: remember each problem's best result and move his level per skill
+  function updateReal() {
+    const R = P.real = Object.assign({ n: 0, seen: {}, lvl: {}, cur: null }, P.real || {}), today = AMC.today();
+    const rank = { solo: 3, second: 2, hint: 2, shown: 1 };
+    Q.forEach((p, i) => {
+      const st = status(i), old = R.seen[p.pr] || { tries: 0, best: '' };
+      const best = (rank[st] || 0) > (rank[old.best] || 0) ? st : old.best;
+      R.seen[p.pr] = { day: today, tries: old.tries + 1, best, last: st };
+      const d = st === 'solo' ? 1.5 : (st === 'second' || st === 'hint') ? 0.3 : -1;
+      R.lvl[p.skill] = Math.max(2, Math.min(25, (R.lvl[p.skill] || 5) + d));
+    });
+    const solos = Object.values(R.seen).filter(x => x.best === 'solo').length;
+    if (solos >= 1) badge('real_deal');
+    if (solos >= 10) badge('real10');
+    AMC.saveProfile(P);
+  }
 
   // ---------------------------------------------------------------- Review Quest: spaced repetition of missed problems
   function buildReview() {
@@ -65,6 +153,7 @@
   }
   function scheduleReview(i, st) {
     const p = Q[i], today = AMC.today();
+    if (SET.realRound) return;                 // real rounds bring their own misses back (P.real.seen)
     P.review = P.review || [];
     if (SET.review) {
       const [sid, idx] = p.reviewKey.split('#'), k = P.review.findIndex(r => r.set === sid && r.i === +idx);
@@ -483,7 +572,7 @@
         help += `</div>`;
       }
       if (p.real && (r.solved || r.hints >= 3 || review))
-        help += `<div class="solbox">📖 Full solutions (several methods): <a href="${p.real.url}#Solution" target="_blank" rel="noopener">${p.real.label} solutions ↗</a></div>`;
+        help += `<div class="solbox">📖 Full solutions (several methods): <a href="${p.real.sol || p.real.url + '#Solution'}" target="_blank" rel="noopener">${p.real.label} solutions ↗</a></div>`;
       $('help').innerHTML = help;
       $('help').querySelectorAll('.reviewbtn').forEach(b => b.onclick = () => openLesson(p.card || +b.dataset.ref));
       if ($('stepBtn')) {
@@ -560,7 +649,7 @@
     if (r.solved || r.hints >= 3) return;
     if (!TEST && r.wrong.length >= 2 && r.hints === 0 && lockCardOf(p) && (r.lockSec || 0) < 20) return;   // read the card first
     if (!r.first) r.first = 'hint';
-    if (!hasHints(p) && p.real) { r.hints = 3; window.open(p.real.url + '#Solution', '_blank', 'noopener'); render(); return; }
+    if (!hasHints(p) && p.real) { r.hints = 3; window.open(p.real.sol || p.real.url + '#Solution', '_blank', 'noopener'); render(); return; }
     r.hints++; msg = ''; tone(523, 0.12);
     render();
   }
@@ -624,11 +713,12 @@
       P.streak = (P.lastDay === AMC.dayBefore(today)) ? P.streak + 1 : 1;
       P.lastDay = today; P.bestStreak = Math.max(P.bestStreak || 0, P.streak);
     }
+    if (SET.realRound) updateReal();
     if (S.replay) { AMC.saveProfile(P); return; }          // no completion bonus for replays
     P.setsDone = (P.setsDone || 0) + 1;
     P.completed = P.completed || {}; P.completed[SET.id] = today;
     AMC.saveProfile(P);
-    gainXP(50, '· quest complete');
+    gainXP(SET.realRound ? 25 : 50, SET.realRound ? '· real round complete' : '· quest complete');
     if (P.streak > 1) gainXP(Math.min(P.streak, 7) * 10, `· 🔥 ${P.streak}-day streak`);
     badge('set_done');
     if (P.streak >= 3) badge('streak3');
@@ -679,7 +769,7 @@
 
   function payload(sm) {
     return {
-      uid: S.uid, set: SET.id, title: SET.titleText, kind: SET.kind, mode: TEST ? 'test' : 'learn',
+      uid: S.uid, set: SET.id, title: SET.titleText, kind: SET.kind, mode: TEST ? 'test' : SET.realRound ? 'real' : 'learn',
       finishedAt: new Date().toLocaleString('en-US'),
       headline: sm.headline, solo: sm.solo, timedSolo: sm.timedSolo, helped: sm.helped, shown: sm.shown,
       unfinished: sm.unfinished, guessed: sm.guessed, slow: sm.slow, stars: sm.stars, maxStars: sm.maxStars,
@@ -687,10 +777,11 @@
       topics: sm.topics.map(t => `${t.name}: ${t.solo}/${t.qs.length}`).join('; '),
       xpEarned: S.xpEarned, totalXP: P.xp, level: AMC.levelFor(P.xp), streak: P.streak,
       badges: S.newBadges.map(b => AMC.BADGES[b].name).join(', '),
-      answers: TEST ? S.q.map(r => r.answer === null ? '-' : LET[r.answer]).join('') : '',
+      answers: TEST ? S.q.map(r => r.answer === null ? '-' : LET[r.answer]).join('')
+        : SET.realRound ? Q.map((q, i) => `${q.real.label}: ${LABEL[status(i)]}`).join('; ') : '',
       ...lessonStats(),
       questions: Q.map((q, i) => ({
-        n: i + 1, topic: SET.topics[q.t] || q.t, skill: q.skill || '',
+        n: i + 1, topic: SET.realRound && q.real ? q.real.label : (SET.topics[q.t] || q.t), skill: q.skill || '',
         result: LABEL[status(i)] + (S.q[i].solved && S.q[i].solvedAt > LIMIT ? ' (after time limit)' : ''),
         wrong: S.q[i].wrong.map(k => LET[k]).join(' '),
         hints: Math.min(S.q[i].hints, 2) + (S.q[i].hints >= 3 ? ' + solution' : ''), sec: S.q[i].time }))
@@ -771,6 +862,14 @@
     });
     $('qTable').innerHTML = qt + '</table>';
     $('lessonLaterBtn').style.display = (LCARDS().length && !TEST && !S.lesson.done) ? '' : 'none';
+    // after the assigned work: real AMC problems on the same skills, and "keep going" after each real round
+    const rb = $('realBtn');
+    if (rb) {
+      const go = SET.realRound ? `play.html?set=real&skills=${encodeURIComponent(SET.skills.join(','))}`
+        : (!TEST && !SET.review && SET.kind !== 'amc10' && (!LCARDS().length || S.lesson.done)) ? `play.html?set=real&from=${encodeURIComponent(SET.id)}` : '';   // assigned work first: the lesson counts
+      rb.style.display = go ? '' : 'none';
+      if (go) { rb.href = go; rb.textContent = SET.realRound ? `🏆 Keep going: ${REAL_N} more real AMC problems →` : '🏆 Next: real AMC problems on today\'s skills →'; }
+    }
     show('results');
   }
 
