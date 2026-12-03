@@ -74,9 +74,10 @@ window.AMC = {
   getBox() { try { return JSON.parse(localStorage.getItem(this.outboxKey)) || []; } catch (e) { return []; } },
   setBox(b) { try { localStorage.setItem(this.outboxKey, JSON.stringify(b)); } catch (e) {} },
   busy: false,
-  queue(payload) { const b = this.getBox(); b.push(payload); this.setBox(b); return this.flush(); },
-  // Returns 'off' (logging not set up), 'sent', or 'pending' (offline, will retry on next visit).
+  queue(payload) { if (this.preview) return Promise.resolve('preview'); const b = this.getBox(); b.push(payload); this.setBox(b); return this.flush(); },
+  // Returns 'off' (logging not set up), 'preview' (parent preview: nothing is sent), 'sent', or 'pending' (offline, will retry on next visit).
   async flush() {
+    if (this.preview) return 'preview';
     if (!window.SHEET_URL) return 'off';
     if (this.busy) return 'pending';
     this.busy = true;
@@ -92,3 +93,20 @@ window.AMC = {
     return left.length ? 'pending' : 'sent';
   }
 };
+
+// 👀 Parent preview: open any page with ?preview=1 once on YOUR device (it sticks; ?preview=0 turns it off).
+// Nothing is sent to the Google Sheet or emailed, and real tests are unlocked. Scores live in each browser,
+// so your preview scores are separate from Aaron's (his live only on his own computer and are never touched).
+(function () {
+  const q = new URLSearchParams(location.search).get('preview');
+  try { if (q === '1') localStorage.setItem('mq_preview', '1'); else if (q === '0') localStorage.removeItem('mq_preview'); } catch (e) {}
+  AMC.preview = (() => { try { return localStorage.getItem('mq_preview') === '1'; } catch (e) { return false; } })();
+  if (!AMC.preview) return;
+  const show = () => {
+    const b = document.createElement('div');
+    b.style.cssText = 'position:sticky;top:0;z-index:999;background:#2b2140;color:#fff;padding:7px 12px;text-align:center;font:600 14px Segoe UI,Arial,sans-serif';
+    b.innerHTML = '👀 Parent preview on this device: nothing is sent or emailed, and the scores here are separate from Aaron\'s. <a href="?preview=0" style="color:#ffd76a">Turn off</a>';
+    document.body.prepend(b);
+  };
+  if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+})();
