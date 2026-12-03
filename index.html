@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math Quest</title>
-<link rel="stylesheet" href="style.css?v=20261202c">
+<link rel="stylesheet" href="style.css?v=20261203a">
 </head>
 <body>
 <div class="wrap">
@@ -21,11 +21,11 @@
   <p id="outbox" class="small" style="text-align:center"></p>
 </div>
 
-<script src="config.js?v=20261202c"></script>
-<script src="common.js?v=20261202c"></script>
-<script src="sets/catalog.js?v=20261202c"></script>
-<script src="skills.js?v=20261202c"></script>
-<script src="sets/realbank.js?v=20261202c"></script>
+<script src="config.js?v=20261203a"></script>
+<script src="common.js?v=20261203a"></script>
+<script src="sets/catalog.js?v=20261203a"></script>
+<script src="skills.js?v=20261203a"></script>
+<script src="sets/realbank.js?v=20261203a"></script>
 <script>
 (function () {
   const today = AMC.today();
@@ -50,13 +50,15 @@
   // quest list in plan order. Every lesson is open (explore ahead anytime); only real tests (test: true) wait for their day.
   const items = CATALOG.slice().sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
   const dated = items.filter(x => x.date), bonus = items.filter(x => !x.date);
-  // repeat rule (same queue as the daily email): the oldest unfinished quest comes first,
-  // where "unfinished" also means the lesson was skipped. Real tests always take their own day.
+  // same rule as the daily email: the plan never waits. Today's planned quest is the main one; unfinished quests and skipped
+  // lessons from earlier days are "📌 extras" until done. A day with nothing planned is a catch-up day (the oldest extra).
   const lessonSkippedOf = s => { const st = AMC.load(s.id); return !!(st && st.finished && st.lesson && st.lesson.skipped && !st.lesson.done); };
   const unfinished = s => { const st = AMC.load(s.id); return !(st && st.finished) || lessonSkippedOf(s); };
   const testToday = dated.find(s => s.date === today && s.test);
-  const current = testToday || dated.find(s => !s.test && s.date <= today && unfinished(s)) || dated.find(s => s.date === today);
+  const behindList = dated.filter(s => !s.test && s.date < today && unfinished(s));
+  const current = testToday || dated.find(s => !s.test && s.date === today) || behindList[0];
   const currentId = current ? current.id : null;
+  const extras = behindList.filter(s => s.id !== currentId);
   const isLocked = s => !!(s.test && s.date && s.date > today && !unlockAll);
   const notesLink = s => s.date ? `<div class="set-links"><a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 Lecture notes (PDF)</a></div>` : '';
   function card(s) {
@@ -69,8 +71,9 @@
     else if (st && st.started) badge = `<span class="badge prog">▶ Continue</span>`;
     else if (future) badge = `<span class="badge">🧭 Explore early →</span>`;
     else badge = `<span class="badge go">Start →</span>`;
-    const when = s.date ? (isToday ? (lessonSkippedOf(s) ? '📘 Up next: finish the lesson you skipped' : s.date === today ? '⭐ Today' : '🔁 Up next: finish this one first')
-      : (future ? 'Planned for ' : '') + pretty(s.date)) : 'Bonus · anytime';
+    const isExtra = extras.some(x => x.id === s.id);
+    const when = s.date ? (isToday ? (s.date === today ? '⭐ Today' : lessonSkippedOf(s) ? '📘 Catch-up day: finish the lesson you skipped' : '📘 Catch-up day: finish this one')
+      : isExtra ? '📌 Extra · ' + pretty(s.date) : (future ? 'Planned for ' : '') + pretty(s.date)) : 'Bonus · anytime';
     if (isToday && lessonSkippedOf(s)) badge = `<span class="badge go">📘 Do the lesson →</span>`;
     else if (lessonSkippedOf(s)) badge = `<span class="badge prog">📘 Lesson still to do</span>`;
     const href = lessonSkippedOf(s) ? `play.html?set=${encodeURIComponent(s.id)}&lesson=1` : `play.html?set=${encodeURIComponent(s.id)}`;
@@ -93,7 +96,10 @@
       <div><div class="set-date" style="color:#6a3fd8">🔁 Spaced review · due today</div><div class="set-title">🔁 Review Quest: ${Math.min(due, 8)} problem${due === 1 ? '' : 's'} to re-beat</div>
       <div class="small">Problems you missed a few days ago. Beat them on the first try to clear them!</div></div><span class="badge go" style="background:#6a3fd8">Review →</span></a>`
     : (waiting ? `<p class="small" style="margin:4px 8px">🔁 ${waiting} missed problem${waiting === 1 ? '' : 's'} scheduled for review in the next few days.</p>` : '');
-  let html = mapHTML + reviewHTML + dated.map(card).join('');
+  const extrasHTML = extras.length ? `<div class="card" style="border-left:5px solid #5a7bd8;padding:10px 16px;margin:10px 0">
+      <b>📌 Extras (when you have time):</b> ${extras.length} earlier ${extras.length === 1 ? 'one isn\'t' : 'ones aren\'t'} finished yet. The lessons build the ideas the AMC problems use!
+      <ul style="margin:6px 0 0;padding-left:20px">${extras.map(s => `<li><a href="play.html?set=${encodeURIComponent(s.id)}${lessonSkippedOf(s) ? '&lesson=1' : ''}">${s.title}</a>: ${lessonSkippedOf(s) ? 'finish the lesson' : AMC.load(s.id) ? 'finish the quest' : 'not started yet'}</li>`).join('')}</ul></div>` : '';
+  let html = mapHTML + AMC.habitHTML(P, null) + reviewHTML + extrasHTML + dated.map(card).join('');
   if (bonus.length) html += `<h3 style="margin:22px 4px 6px">🎁 Bonus challenges</h3>` + bonus.map(card).join('');
   // 🏆 real past AMC 8 problems, sorted by skill (open anytime; also offered after each finished quest)
   if (window.REAL_BANK && window.SKILLS) {
