@@ -83,7 +83,7 @@
     const topics = {}; skills.forEach(s => { const t = s.split('.')[0]; topics[t] = (window.SKILLS[t] || { name: t }).name; });
     const questions = R.cur.picks.map(x => {
       const ri = realInfo(x.pr), si = skillInfo(x.skill), back = R.seen[x.pr];
-      return { t: x.skill.split('.')[0], skill: x.skill, pr: x.pr,
+      return { t: x.skill.split('.')[0], skill: x.skill, pr: x.pr,   // pr = 'year-number'
         real: { label: ri.label, url: ri.url, sol: ri.sol },
         q: `<div class="small">🗺 Skill: <b>${si ? si.name : x.skill}</b> · difficulty ${'●'.repeat(Math.min(5, Math.ceil(ri.d / 5)))}${'○'.repeat(5 - Math.min(5, Math.ceil(ri.d / 5)))}${back ? ' · 🔁 back for another try' : ''}</div>`,
         c: ['', '', '', '', ''], a: 'ABCDE'.indexOf(B.keys[ri.y][ri.n - 1]),
@@ -529,11 +529,17 @@
   }
   function questionHTML(p) {
     let html = '';
-    // the original AoPS page is shown right here (problem text + diagrams, nothing copied); the link is the fallback
-    if (p.real) html += `<div class="realtag">🏆 <b>Real AMC problem: ${p.real.label}</b>
-      <iframe class="realframe" src="${p.real.url}" title="${p.real.label}" loading="lazy" referrerpolicy="no-referrer"></iframe>
-      <div class="small">Read the problem in the box (scroll inside it if needed), solve it on paper, then tap your answer below.
-        Box empty? <a href="${p.real.url}" target="_blank" rel="noopener">Open it in a new tab ↗</a></div></div>`;
+    // The real problem is shown right here: a window onto its page on live.poshenloh.com (used there with MAA permission),
+    // cropped to [problem box top, "Answer:" line) as measured by tools/measure_frames.ps1. Nothing is copied.
+    const fr = p.real && p.pr && window.REAL_FRAMES && REAL_FRAMES.at[p.pr];
+    if (p.real && fr) {
+      const [y, n] = p.pr.split('-'), W = REAL_FRAMES.width, top = fr[0] - 2, h = fr[1] - fr[0] - 6;
+      html += `<div class="realtag">🏆 <b>Real AMC problem: ${p.real.label}</b>
+        <div class="realcrop" style="width:${W}px;height:${h}px"><iframe src="https://live.poshenloh.com/past-contests/amc8/${y}/problem/${n}" title="${p.real.label}"
+          scrolling="no" tabindex="-1" style="width:${W}px;height:${fr[1] + 900}px;margin-top:-${top}px"></iframe></div>
+        <div class="small">Solve it on paper, then tap your answer below. Problem not showing? <a href="${p.real.url}" target="_blank" rel="noopener">Open it in a new tab ↗</a></div></div>`;
+    } else if (p.real) html += `<div class="realtag">🏆 Real AMC problem: <a href="${p.real.url}" target="_blank" rel="noopener">Open ${p.real.label} ↗</a>
+      <div class="small">It opens in a new tab. Solve it there, then come back and tap your answer.</div></div>`;
     return html + (p.q || '');
   }
 
@@ -541,7 +547,8 @@
     const i = S.cur, p = Q[i], r = S.q[i];
     r.seen = true;
     $('qnum').textContent = `Question ${i + 1} of ${Q.length}`;
-    $('qtext').innerHTML = questionHTML(p);
+    const qh = questionHTML(p);
+    if ($('qtext').dataset.qh !== qh) { $('qtext').innerHTML = qh; $('qtext').dataset.qh = qh; fitRealCrop(); }   // don't reload the problem window on every click
     const review = TEST && S.finished;
     const locked = !TEST && !r.solved && r.wrong.length >= 2 && r.hints === 0 && hasHints(p);
     const lockC = locked ? lockCardOf(p) : null;
@@ -615,6 +622,9 @@
     save();
   }
   // only real tests / full diagnostics show a clock and a time limit; daily practice has no time pressure
+  // NOTE: never scale/transform the problem window. Scaling re-lays-out the framed page and exposed the "Answer:" line in testing.
+  // The frame keeps the exact width it was measured at (REAL_FRAMES.width); on a narrower screen it is clipped on the right instead.
+  function fitRealCrop() {}
   const timedSet = () => TEST || SET.kind === 'amc8' || SET.kind === 'amc10';
   const lockCardOf = p => (p.card || (p.ref !== undefined ? CARDS()[p.ref] : null)) || null;
   const hasHints = p => Array.isArray(p.h) && p.h.length >= 2;
