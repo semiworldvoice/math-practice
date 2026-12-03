@@ -14,7 +14,7 @@ const year = 2019, base = `https://artofproblemsolving.com/wiki/index.php/${year
 const key = (MOCK_2019_KEY || '').toUpperCase().replace(/[^A-E]/g, '');
 const Q = Array.from({ length: 25 }, (_, i) => ({
   t: (MOCK_2019_SKILLS[i] || 'MIX').split('.')[0], skill: MOCK_2019_SKILLS[i] || '',
-  real: { label: `${year} AMC 8 Problem ${i + 1}`, url: `${base}/Problem_${i + 1}` },
+  real: { label: `${year} AMC 8 Problem ${i + 1}`, url: `${base}#Problem_${i + 1}`, sol: `${base}/Problem_${i + 1}` },   // url = problem only (no solutions on screen)
   q: '', c: ['', '', '', '', ''],
   a: key.length === 25 ? 'ABCDE'.indexOf(key[i]) : null
 }));
