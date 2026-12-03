@@ -29,7 +29,7 @@
 <script>
 (function () {
   const today = AMC.today();
-  const unlockAll = new URLSearchParams(location.search).get('all') === '1';   // parent preview mode
+  const unlockAll = new URLSearchParams(location.search).get('all') === '1' || AMC.preview;   // parent preview mode
   const pretty = iso => { const [y, m, dd] = iso.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
 
   // profile card
