@@ -107,7 +107,7 @@
       const st = status(i), old = R.seen[p.pr] || { tries: 0, best: '' };
       const best = (rank[st] || 0) > (rank[old.best] || 0) ? st : old.best;
       R.seen[p.pr] = { day: today, tries: old.tries + 1, best, last: st };
-      const d = st === 'solo' ? 1.5 : (st === 'second' || st === 'hint') ? 0.3 : -1;
+      const d = st === 'solo' ? 0.8 : (st === 'second' || st === 'hint') ? 0.2 : -0.8;   // a perfect round of 5 ≈ +4 problem numbers
       R.lvl[p.skill] = Math.max(2, Math.min(25, (R.lvl[p.skill] || 5) + d));
     });
     const solos = Object.values(R.seen).filter(x => x.best === 'solo').length;
@@ -633,6 +633,7 @@
   function choose(k) {
     const i = S.cur, p = Q[i], r = S.q[i];
     if (TEST && !S.finished) {           // test: just record (can change), no feedback
+      if (r.firstSec == null) r.firstSec = r.time;
       r.answer = (r.answer === k) ? null : k;
       if (!r.first) r.first = 'answer';
       tone(600, .06); render(); return;
@@ -641,6 +642,7 @@
     if (r.wrong.length >= 2 && r.hints === 0 && hasHints(p)) { render(); return; }   // anti-guess lock
     if (p.a === null || p.a === undefined) return;
     if (!r.first) r.first = 'answer';
+    if (r.firstSec == null) { r.firstSec = r.time; r.firstOk = k === p.a; }   // pattern data: how fast, and was the first pick right
     if (k === p.a) {
       r.solved = true; r.solvedAt = S.elapsed; r.late = S.finished;
       const st = status(i);
@@ -662,6 +664,7 @@
     if (r.solved || r.hints >= 3) return;
     if (!TEST && r.wrong.length >= 2 && r.hints === 0 && lockCardOf(p) && (r.lockSec || 0) < 20) return;   // read the card first
     if (!r.first) r.first = 'hint';
+    if (r.hintSec == null) r.hintSec = r.time;
     if (!hasHints(p) && p.real) { r.hints = 3; window.open(p.real.sol || p.real.url + '#Solution', '_blank', 'noopener'); render(); return; }
     r.hints++; msg = ''; tone(523, 0.12);
     render();
@@ -759,6 +762,7 @@
     const unfinished = idx.filter(i => !S.q[i].solved && !status(i).startsWith('shown')).length;
     const guessed = idx.filter(i => S.q[i].wrong.length >= 2).length;
     const slow = idx.filter(i => S.q[i].time > 180).length;
+    const quick = idx.filter(i => S.q[i].firstOk === false && S.q[i].firstSec != null && S.q[i].firstSec < 20).length;   // wrong first pick within 20 s
     const topics = Object.keys(SET.topics).map(t => {
       const qs = idx.filter(i => Q[i].t === t);
       return { t, name: SET.topics[t], qs, solo: qs.filter(independent).length };
@@ -777,7 +781,7 @@
     else if (SET.kind === 'amc10') headline = `AMC 10 estimate ${amc10}/150 (${timedSolo}/${n} alone within ${SET.limitMin} min)`;
     else headline = `${solo}/${n} solved alone on the 1st try`;
     if (!TEST && LCARDS().length && S.lesson && S.lesson.skipped && !S.lesson.done) headline += ' · ⚡ lesson skipped';
-    return { n, solo, timedSolo, helped, shown, unfinished, guessed, slow, stars: totalStars(), maxStars: n * 3, topics, weakest, amc10, headline };
+    return { n, solo, timedSolo, helped, shown, unfinished, guessed, slow, quick, stars: totalStars(), maxStars: n * 3, topics, weakest, amc10, headline };
   }
 
   function payload(sm) {
@@ -785,7 +789,8 @@
       uid: S.uid, set: SET.id, title: SET.titleText, kind: SET.kind, mode: TEST ? 'test' : SET.realRound ? 'real' : 'learn',
       finishedAt: new Date().toLocaleString('en-US'),
       headline: sm.headline, solo: sm.solo, timedSolo: sm.timedSolo, helped: sm.helped, shown: sm.shown,
-      unfinished: sm.unfinished, guessed: sm.guessed, slow: sm.slow, stars: sm.stars, maxStars: sm.maxStars,
+      unfinished: sm.unfinished, guessed: sm.guessed, slow: sm.slow, quick: sm.quick, stars: sm.stars, maxStars: sm.maxStars,
+      realLevel: SET.realRound && P.real ? SET.skills.map(s => `${s} ${Math.round((P.real.lvl[s] || 5) * 10) / 10}`).join(', ') : '',
       totalMin: Math.round(S.elapsed / 6) / 10, amc10: sm.amc10, weakest: sm.weakest,
       topics: sm.topics.map(t => `${t.name}: ${t.solo}/${t.qs.length}`).join('; '),
       xpEarned: S.xpEarned, totalXP: P.xp, level: AMC.levelFor(P.xp), streak: P.streak,
@@ -797,7 +802,9 @@
         n: i + 1, topic: SET.realRound && q.real ? q.real.label : (SET.topics[q.t] || q.t), skill: q.skill || '',
         result: LABEL[status(i)] + (S.q[i].solved && S.q[i].solvedAt > LIMIT ? ' (after time limit)' : ''),
         wrong: S.q[i].wrong.map(k => LET[k]).join(' '),
-        hints: Math.min(S.q[i].hints, 2) + (S.q[i].hints >= 3 ? ' + solution' : ''), sec: S.q[i].time }))
+        hints: Math.min(S.q[i].hints, 2) + (S.q[i].hints >= 3 ? ' + solution' : ''), sec: S.q[i].time,
+        firstSec: S.q[i].firstSec == null ? '' : S.q[i].firstSec, hintSec: S.q[i].hintSec == null ? '' : S.q[i].hintSec,
+        problem: q.real ? q.real.label : '', contestNo: q.pr ? +q.pr.split('-')[1] : '' }))
     };
   }
 
