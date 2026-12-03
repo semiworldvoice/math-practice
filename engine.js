@@ -83,7 +83,7 @@
     const topics = {}; skills.forEach(s => { const t = s.split('.')[0]; topics[t] = (window.SKILLS[t] || { name: t }).name; });
     const questions = R.cur.picks.map(x => {
       const ri = realInfo(x.pr), si = skillInfo(x.skill), back = R.seen[x.pr];
-      return { t: x.skill.split('.')[0], skill: x.skill, pr: x.pr,   // pr = 'year-number'
+      return { t: x.skill.split('.')[0], skill: x.skill, pr: x.pr, goal: AMC.paceGoal(ri.d),   // pr = 'year-number'; goal = trained pace (s)
         real: { label: ri.label, url: ri.url, sol: ri.sol },
         q: `<div class="small">🗺 Skill: <b>${si ? si.name : x.skill}</b> · difficulty ${'●'.repeat(Math.min(5, Math.ceil(ri.d / 5)))}${'○'.repeat(5 - Math.min(5, Math.ceil(ri.d / 5)))}${back ? ' · 🔁 back for another try' : ''}</div>`,
         c: ['', '', '', '', ''], a: 'ABCDE'.indexOf(B.keys[ri.y][ri.n - 1]),
@@ -95,7 +95,8 @@
       intro: `<p class="big">These are <b>real problems from past AMC 8 contests</b>${R.cur.from ? `, on the same skills as <b>${R.cur.from}</b>` : ''}. This is what the real test feels like! 🏆</p>
         <ul class="big"><li>Each problem opens in a new tab. Solve it on paper, then come back and tap the letter of your answer.</li>
         <li>Stuck? 💡 Hint 1 = the key idea, Hint 2 = a small hint from a real coach. After that, read a full solution.</li>
-        <li>Problems are picked for <b>your</b> level: get them right and the next round gets harder. A miss comes back in a few days for another try.</li></ul>`,
+        <li>Problems are picked for <b>your</b> level: get them right and the next round gets harder. A miss comes back in a few days for another try.</li>
+        <li>⏱ A timer shows your time on each problem next to the <b>trained AMC pace</b>: about 1 minute for problems #1–10, 1:40 for #11–20 and 2½ minutes for #21–25. That's how all 25 fit in 40 minutes. Right now <b>careful beats fast</b>: speed grows with training!</li></ul>`,
       topics, questions };
     init();
   }
@@ -617,7 +618,8 @@
     $('limitBanner').style.display = (!S.finished && S.warned) ? 'block' : 'none';
     $('finishBtn').textContent = S.finished ? '📋 Back to results' : (TEST ? '🏁 Finish the test' : '🏁 I\'m done, show results');
     $('soundBtn').textContent = S.sound ? '🔊' : '🔇';
-    $('clock').textContent = fmt(S.elapsed); $('clock').style.display = timedSet() ? '' : 'none';
+    $('clock').textContent = fmt(S.elapsed); $('clock').style.display = timedSet() || SET.realRound ? '' : 'none';
+    renderPTimer();
     renderDots(); renderHUD();
     save();
   }
@@ -625,6 +627,20 @@
   // NOTE: never scale/transform the problem window. Scaling re-lays-out the framed page and exposed the "Answer:" line in testing.
   // The frame keeps the exact width it was measured at (REAL_FRAMES.width); on a narrower screen it is clipped on the right instead.
   function fitRealCrop() {}
+  // ⏱ real AMC problems only: this problem's time next to the trained pace (AMC.paceGoal). Never shown on daily practice.
+  function renderPTimer() {
+    const el = $('ptimer'); if (!el) return;
+    const p = Q[S.cur], r = S.q[S.cur];
+    if (!SET.realRound || !p.goal) { el.style.display = 'none'; return; }
+    const pct = Math.min(100, Math.round(100 * r.time / p.goal)), over = r.time > p.goal;
+    el.style.display = '';
+    el.innerHTML = r.solved
+      ? (r.solvedAt != null && status(S.cur) === 'solo' && r.time <= p.goal ? `⚡ <b>Solved in ${fmt(r.time)}</b>, faster than the trained AMC pace (${fmt(p.goal)})! That's test-ready speed. 🏆`
+        : `✅ Solved in <b>${fmt(r.time)}</b> · trained AMC pace for this one: ${fmt(p.goal)}. Every round gets you closer. 💪`)
+      : `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>⏱ This problem: <b>${fmt(r.time)}</b></span><span>🎯 Trained AMC pace: ${fmt(p.goal)}</span></div>
+        <div class="pbar"><div style="width:${pct}%;background:${over ? '#c98a00' : '#2f8f6f'}"></div></div>
+        ${over ? '<div class="small">Past the pace goal: no rush while training. Understand it first; speed comes with practice. 🐢</div>' : ''}`;
+  }
   const timedSet = () => TEST || SET.kind === 'amc8' || SET.kind === 'amc10';
   const lockCardOf = p => (p.card || (p.ref !== undefined ? CARDS()[p.ref] : null)) || null;
   const hasHints = p => Array.isArray(p.h) && p.h.length >= 2;
@@ -648,12 +664,14 @@
       const st = status(i);
       msg = st === 'solo' ? pick(PRAISE_SOLO) : st === 'second' ? pick(PRAISE_RETRY) : st === 'hint' ? pick(PRAISE_HINT) : pick(PRAISE_SHOWN);
       if (!r.late) msg += ' ' + '⭐'.repeat(stars(i));
+      if (st === 'solo' && p.goal && r.time <= p.goal) msg += ' ⚡ Under the AMC pace!';
       tone(660, 0.15); tone(880, 0.3, 0.13); if (st === 'solo') tone(1175, 0.35, 0.26);
       confetti(st === 'solo' ? 30 : 12);
       resolve(i);
     } else {
       r.wrong.push(k);
       msg = pick(ENCOURAGE);
+      if (r.wrong.length === 1 && r.time < 20) msg = '🐢 That was a quick guess (under 20 seconds). Read the problem once more and work it on paper before the next pick. Careful beats fast!';
       if (r.wrong.length >= 2 && r.hints === 0 && hasHints(p)) msg = '';
       tone(392, 0.18);
     }
@@ -730,6 +748,7 @@
       P.lastDay = today; P.bestStreak = Math.max(P.bestStreak || 0, P.streak);
     }
     if (SET.realRound) updateReal();
+    recordHabit();
     if (S.replay) { AMC.saveProfile(P); return; }          // no completion bonus for replays
     P.setsDone = (P.setsDone || 0) + 1;
     P.completed = P.completed || {}; P.completed[SET.id] = today;
@@ -745,6 +764,23 @@
     if (allSolo && Q.length >= 5) badge('perfect');
     const finishedAll = S.q.every(r => r.solved);
     if (!TEST && finishedAll && Q.length >= 8 && S.q.every(r => r.wrong.length < 2)) badge('no_guess');
+  }
+  // 🎯 habits he sees (AMC.habitHTML): quick guesses = a wrong first pick in under 20 s; on real rounds also time vs the trained pace.
+  // One record per finished quest/round in P.habits (new key; nothing else in the profile changes).
+  function recordHabit() {
+    if (TEST || S.replay) return;
+    const all = Q.map((_, i) => i), idx = all.filter(i => S.q[i].firstSec != null && S.q[i].firstOk != null);
+    if (!idx.length) return;
+    const h = { day: AMC.today(), id: SET.id, real: !!SET.realRound, n: idx.length,
+      quick: idx.filter(i => S.q[i].firstOk === false && S.q[i].firstSec < 20).length,
+      first: Math.round(idx.reduce((a, i) => a + S.q[i].firstSec, 0) / idx.length) };
+    if (SET.realRound) {
+      const sol = all.filter(i => S.q[i].solved && Q[i].goal);
+      h.solved = sol.length; h.onPace = sol.filter(i => independent(i) && S.q[i].time <= Q[i].goal).length;
+      if (sol.length) h.pace = Math.round(100 * sol.reduce((a, i) => a + S.q[i].time / Q[i].goal, 0) / sol.length) / 100;   // 1 = trained pace
+    }
+    P.habits = (P.habits || []).filter(x => x.id !== SET.id).concat([h]).slice(-80);
+    AMC.saveProfile(P);
   }
   function setSendStatus(t) { $('sendStatus').textContent = t; }
   function showSendResult(st) {
@@ -841,6 +877,7 @@
       <div class="lvl">Level ${lp.L} · ${AMC.levelName(lp.L)} <div class="bar"><div style="width:${lp.pct}%"></div></div><span class="small">${lp.into} / ${lp.need} XP to Level ${lp.L + 1}</span></div>
       <div>🔥 Streak: <b>${P.streak} day${P.streak === 1 ? '' : 's'}</b></div>
       ${badgesHTML}
+      ${TEST ? '' : AMC.habitHTML(P, SET.id)}
       ${skillsHTML ? '<h3 style="margin-bottom:4px">Your skills</h3>' + skillsHTML : ''}
       <p class="small" style="margin-top:10px"><a href="map.html">🗺 See your full skill map</a></p>`;
 
@@ -986,6 +1023,7 @@
         hb.disabled = left > 0; hb.textContent = left > 0 ? `📘 Read the card… ${left}s` : '💡 Hint';
       }
       $('clock').textContent = fmt(S.elapsed);
+      if (SET.realRound && !r.solved) renderPTimer();
       if (S.elapsed >= LIMIT && !S.warned && timedSet()) { S.warned = true; $('limitBanner').style.display = 'block'; tone(523, 0.2); tone(659, 0.3, 0.2); }
       // time-management nudge: on the real test, a stuck problem should be skipped
       if (!r.solved && r.time === (TEST ? 150 : 180) && !nudged[S.cur]) {
