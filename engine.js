@@ -529,8 +529,11 @@
   }
   function questionHTML(p) {
     let html = '';
-    if (p.real) html += `<div class="realtag">🏆 Real AMC problem: <a href="${p.real.url}" target="_blank" rel="noopener">Open ${p.real.label} ↗</a>
-      <div class="small">It opens in a new tab. Solve it there, then come back and tap your answer.</div></div>`;
+    // the original AoPS page is shown right here (problem text + diagrams, nothing copied); the link is the fallback
+    if (p.real) html += `<div class="realtag">🏆 <b>Real AMC problem: ${p.real.label}</b>
+      <iframe class="realframe" src="${p.real.url}" title="${p.real.label}" loading="lazy" referrerpolicy="no-referrer"></iframe>
+      <div class="small">Read the problem in the box (scroll inside it if needed), solve it on paper, then tap your answer below.
+        Box empty? <a href="${p.real.url}" target="_blank" rel="noopener">Open it in a new tab ↗</a></div></div>`;
     return html + (p.q || '');
   }
 
