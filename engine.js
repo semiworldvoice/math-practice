@@ -732,7 +732,7 @@
   }
   function setSendStatus(t) { $('sendStatus').textContent = t; }
   function showSendResult(st) {
-    setSendStatus(st === 'sent' ? '📨 Results sent to your parent ✓'
+    setSendStatus(st === 'preview' ? '👀 Preview mode: results were NOT sent.' : st === 'sent' ? '📨 Results sent to your parent ✓'
       : st === 'pending' ? '📨 Results saved. They will send automatically next time you\'re online.' : '');
   }
 
@@ -889,7 +889,7 @@
     Q = SET.questions; KEY = AMC.key(SET.id); LIMIT = (SET.limitMin || 40) * 60; TEST = SET.mode === 'test';
     // lessons are always open; real tests (catalog test: true) wait for their day so they stay a fair benchmark
     const entry = (window.CATALOG || []).find(c => c.id === SET.id);
-    if (entry && entry.test && entry.date > AMC.today() && new URLSearchParams(location.search).get('all') !== '1') {
+    if (entry && entry.test && entry.date > AMC.today() && new URLSearchParams(location.search).get('all') !== '1' && !AMC.preview) {
       const [y, m, d] = entry.date.split('-').map(Number);
       fail(`🔒 This real test opens on ${new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}. It's our benchmark, so take it fresh on test day!`);
       return;
