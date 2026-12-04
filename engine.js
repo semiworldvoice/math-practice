@@ -348,13 +348,15 @@
     const st = S.lesson.checks[k] || (S.lesson.checks[k] = { wrong: [], ok: false });
     const saved = typedOf()[k];
     let box = '';
-    // 1) typed concept question: opens after the reading pause; Coach's model answer is shown only after he saves
+    // 1) typed concept question, OPTIONAL (parent, 2026-12-03: forced typing produced copied or filler answers).
+    //    A real answer in his own words earns +5 XP; "👀 Show Coach's version" skips it (no bonus). Opens after the reading pause.
     if (c.ask) {
-      box += `<div class="askbox"><b>✍️ Explain it in your own words:</b> ${c.ask.q}
-        <textarea id="askText" rows="3" ${saved ? 'disabled' : ''}>${saved ? esc(saved.a) : ''}</textarea>
-        ${saved ? `<div class="modelbox"><b>💡 Coach's version:</b> ${c.ask.model}
-            <div class="small">Compare with yours. Did you get the main idea? If not, re-read the card. That's how it sticks! 🧠</div></div>`
-          : `<div class="actions" style="margin-top:6px"><button class="btn primary" id="askSave" disabled>💾 Save my answer</button><span class="small" id="askHint"></span></div>`}</div>`;
+      const peek = (S.lesson.peek || {})[k];
+      box += `<div class="askbox"><b>✍️ Bonus (optional, +5 XP):</b> ${c.ask.q}
+        ${peek && !saved ? '' : `<textarea id="askText" rows="3" ${saved ? 'disabled' : ''}>${saved ? esc(saved.a) : ''}</textarea>`}
+        ${saved || peek ? `<div class="modelbox"><b>💡 Coach's version:</b> ${c.ask.model}
+            <div class="small">${saved ? 'Compare with yours. Did you get the main idea? If not, re-read the card. That\'s how it sticks! 🧠' : 'Say it back to yourself in your own words. That\'s how it sticks! 🧠'}</div></div>`
+          : `<div class="actions" style="margin-top:6px"><button class="btn primary" id="askSave" disabled>💾 Save (+5 XP)</button><button class="btn ghost" id="askPeek">👀 Show Coach's version</button><span class="small" id="askHint"></span></div>`}</div>`;
     }
     // 2) the multiple-choice check is shown alongside the typed answer; both unlock after the reading pause and both are required
     if (c.check) {
@@ -365,15 +367,16 @@
     }
     $('cardCheck').innerHTML = box;
     $('cardCheck').querySelectorAll('.choice').forEach(b => b.onclick = () => cardChoose(+b.dataset.i));
-    if (c.ask && !saved) {
+    if (c.ask && !saved && $('askText')) {
       const ta = $('askText');
       ta.onkeydown = e => e.stopPropagation();
       ta.oninput = () => {
-        const n = wc(ta.value), real = looksReal(ta.value);
-        $('askSave').disabled = cardLeft() > 0 || !real;
-        $('askHint').textContent = n < 4 ? `${n}/4 words…` : !real ? '✍️ Write it in real words, like telling a friend.' : '👍 Ready to save';
+        const n = wc(ta.value), why = askProblem(ta.value, c);
+        $('askSave').disabled = cardLeft() > 0 || !!why;
+        $('askHint').textContent = n < 4 ? `${n}/4 words…` : why || '👍 Ready to save';
       };
       $('askSave').onclick = saveAsk;
+      $('askPeek').onclick = () => { (S.lesson.peek = S.lesson.peek || {})[k] = true; renderCard(); };
     }
     $('cardBack').style.visibility = k === 0 ? 'hidden' : 'visible';
     $('lessonSkip').style.display = '';
@@ -390,12 +393,12 @@
   function updateNextBtn() {
     const k = S.lesson.card, c = LCARDS()[k]; if (!c) return;
     const st = S.lesson.checks[k] || {}, left = cardLeft(), needCheck = c.check && !st.ok;
-    const needTyped = c.ask && !typedOf()[k] && !S.lesson.done && !S.replay;
+    const needTyped = false;                                  // typed answers are optional (bonus XP)
     const ta = $('askText');
-    if (needTyped && ta) {
+    if (c.ask && ta && !typedOf()[k]) {
       ta.disabled = left > 0;
-      ta.placeholder = left > 0 ? `📖 Read the card first… the answer box opens in ${left}s` : 'Type your answer in your own words (at least 4 words)…';
-      if ($('askSave')) $('askSave').disabled = left > 0 || !looksReal(ta.value);
+      ta.placeholder = left > 0 ? `📖 Read the card first… the box opens in ${left}s` : 'Optional: say the idea in your own words for +5 XP…';
+      if ($('askSave')) $('askSave').disabled = left > 0 || !!askProblem(ta.value, c);
     }
     // multiple-choice buttons wait for the reading pause too
     document.querySelectorAll('#cardCheck .checkbox .choice').forEach(b => { const i = +b.dataset.i; b.disabled = left > 0 || st.ok || (st.wrong || []).includes(i); });
@@ -406,12 +409,28 @@
       : needTyped ? '✍️ Type and save your answer to continue'
       : needCheck ? '✋ Answer the check to continue' : (last ? '📝 Last step: explain it back →' : 'Next →');
   }
+  // Bonus answers must be real (looksReal), not copied from the card, and use at least one idea word from the card or Coach's answer.
+  const plainWords = h => String(h || '').replace(/<[^>]+>/g, ' ').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const IDEA_SKIP = new Set('that this with from have they then than what when your there their about which would could should because only into each some more most them very just like also does doing done make makes'.split(' '));
+  function copiedFrom(a, html) {
+    const w = plainWords(a); if (w.length < 8) return false;
+    const src = ' ' + plainWords(html).join(' ') + ' ';
+    let hit = 0, n = 0; for (let i = 0; i + 3 <= w.length; i++) { n++; if (src.includes(' ' + w.slice(i, i + 3).join(' ') + ' ')) hit++; }
+    return n > 0 && hit / n >= 0.6;
+  }
+  function askProblem(a, c) {
+    if (copiedFrom(a, c.html + ' ' + c.title)) return '📋 That\'s copied from the card. Say it your own way to earn the bonus.';
+    if (!looksReal(a)) return wc(a) < 4 ? '' : '✍️ Write it in real words, like telling a friend.';
+    const idea = new Set(plainWords(c.ask.model + ' ' + c.title + ' ' + c.ask.q).filter(x => x.length >= 4 && !IDEA_SKIP.has(x)).map(x => x.replace(/s$/, '')));
+    if (!plainWords(a).some(x => idea.has(x.replace(/s$/, '')) || /^\d+$/.test(x))) return '🧠 Use an idea or a math word from the card to earn the bonus.';
+    return '';
+  }
   function saveAsk() {
-    const k = S.lesson.card, ta = $('askText'); if (!ta || cardLeft() > 0) return;
-    const a = ta.value.trim(); if (!looksReal(a)) return;
+    const k = S.lesson.card, c = LCARDS()[k], ta = $('askText'); if (!ta || cardLeft() > 0) return;
+    const a = ta.value.trim(); if (askProblem(a, c)) return;
     typedOf()[k] = { a: a.slice(0, 600), words: wc(a), sec: S.lesson.read[k] || 0 };
     tone(660, .1); tone(880, .15, .08);
-    if (!S.replay) gainXP(3, '· explained');
+    if (!S.replay) gainXP(5, '· explained it (bonus)');
     renderCard();
   }
   function cardChoose(i) {
@@ -444,28 +463,32 @@
     clearInterval(cardTick);
     $('lessonProg').textContent = '📝 Explain it back';
     $('lessonBar').style.width = '100%';
-    $('cardTitle').textContent = '📝 Explain it back in your own words';
-    $('cardBody').innerHTML = `<p>Without scrolling back, write the <b>2–3 most important ideas</b> from today's lesson, as if you were teaching a friend.
-      Writing it yourself is what makes it stick in your memory. 🧠</p><p class="small">Example: "To check if a number is prime, I only test primes up to its square root, because divisors come in pairs."</p>`;
+    $('cardTitle').textContent = '📝 Bonus: explain it back (optional, +10 XP)';
+    $('cardBody').innerHTML = `<p>Want 10 bonus XP? Without scrolling back, write the <b>2–3 most important ideas</b> from today's lesson, as if you were teaching a friend.
+      Writing it yourself is what makes it stick. 🧠 Or just tap the button to start the problems.</p><p class="small">Example: "To check if a number is prime, I only test primes up to its square root, because divisors come in pairs."</p>`;
     $('cardCheck').innerHTML = `<textarea id="recapBox" rows="5" style="width:100%;font-size:17px;padding:10px;border-radius:10px;border:2px solid #c9d3e6;font-family:inherit" placeholder="Today I learned that…">${S.lesson.recap || ''}</textarea>
       <div class="small" id="recapHint"></div>`;
     const box = $('recapBox'), btn = $('cardNext');
     const check = () => {
       const t = box.value.trim(), w = t.split(/\s+/).filter(Boolean).length;
       S.lesson.recap = t; save();
-      const ok = (w >= 12 && looksReal(t)) || S.lesson.done || S.replay;
-      btn.disabled = !ok;
-      btn.textContent = ok ? '🎓 Finish lesson → start the quest' : (w >= 12 ? '✍️ Write it in real words, like telling a friend' : `✍️ Keep writing… (${w}/12 words)`);
+      const good = recapGood(t), bonus = good && !S.lesson.done && !S.replay;
+      btn.disabled = false;
+      btn.textContent = '🎓 Finish lesson → start the quest' + (bonus ? ' (+10 XP bonus)' : '');
+      $('recapHint').textContent = S.lesson.done || S.replay ? '' : !w ? 'Optional: 12+ words in your own words = +10 XP.' : good ? '👍 Bonus earned when you tap the button!'
+        : w < 12 ? `✍️ ${w}/12 words for the bonus…` : copiedFrom(t, CARDS().map(c => c.title + ' ' + c.html).join(' ')) ? '📋 That\'s copied from the lesson. Your own words earn the bonus.' : '✍️ Write it in real words, like telling a friend.';
     };
     box.oninput = check; check();
     btn.onclick = finishLesson;
     $('cardBack').style.visibility = 'visible';
     $('lessonSkip').style.display = '';
   }
+  const recapGood = t => wc(t) >= 12 && looksReal(t) && !copiedFrom(t, CARDS().map(c => c.title + ' ' + c.html).join(' '));
   function finishLesson() {
     $('cardNext').onclick = cardNext;
     if (!S.lesson.done) {
       S.lesson.done = true;
+      if (!S.replay && recapGood(S.lesson.recap || '')) gainXP(10, '· explained it back (bonus)');
       if (!S.replay) { gainXP(30, '· lesson complete'); P.lessons = (P.lessons || 0) + 1; AMC.saveProfile(P); if (P.lessons >= 3) badge('scholar'); }
     }
     // lesson finished AFTER the results were sent: report it, so the daily email stops re-sending this quest
@@ -1025,7 +1048,7 @@
     $('intro').innerHTML = (SET.intro || '') +
       (cards.length && !BONUS ? `<div class="lesson">${WARM.length ? `<b>🧠 First: ${WARM.length} warm-up questions from yesterday</b> (from memory, no peeking!)<br><br>` : ''}
         <b>📘 Today's lesson (${cards.length} cards):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
-        <span class="small">🐢 <b>How each card works:</b> read it carefully, then ✍️ explain the idea in your own words (the answer box opens after 15 seconds), compare with Coach's version, and answer the ✋ check. At the end, write the key ideas back. Explaining is what makes it stick! +3 XP per answer, +30 XP for finishing the lesson.
+        <span class="small">🐢 <b>How each card works:</b> read it carefully (15 seconds), then answer the ✋ check. ✍️ Bonus: explain the idea in your own words for +5 XP per card, and +10 XP for explaining it back at the end. +30 XP for finishing the lesson.
         <br>📄 <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener"><b>Open the lecture notes (PDF)</b></a> on screen, or print them and fill them in as you go. (The 📄 button at the top opens them any time.)</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
       (GROUPS && !BONUS ? `<div class="lesson" style="border-left:5px solid #5a7bd8">🆕 <b>Two ways to do today's quest:</b><ul style="margin:6px 0 0">
