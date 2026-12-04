@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math Quest</title>
-<link rel="stylesheet" href="style.css?v=20261203b">
+<link rel="stylesheet" href="style.css?v=20261204a">
 </head>
 <body>
 <div class="wrap">
@@ -21,11 +21,11 @@
   <p id="outbox" class="small" style="text-align:center"></p>
 </div>
 
-<script src="config.js?v=20261203b"></script>
-<script src="common.js?v=20261203b"></script>
-<script src="sets/catalog.js?v=20261203b"></script>
-<script src="skills.js?v=20261203b"></script>
-<script src="sets/realbank.js?v=20261203b"></script>
+<script src="config.js?v=20261204a"></script>
+<script src="common.js?v=20261204a"></script>
+<script src="sets/catalog.js?v=20261204a"></script>
+<script src="skills.js?v=20261204a"></script>
+<script src="sets/realbank.js?v=20261204a"></script>
 <script>
 (function () {
   const today = AMC.today();
@@ -52,7 +52,7 @@
   const dated = items.filter(x => x.date), bonus = items.filter(x => !x.date);
   // same rule as the daily email: the plan never waits. Today's planned quest is the main one; unfinished quests and skipped
   // lessons from earlier days are "📌 extras" until done. A day with nothing planned is a catch-up day (the oldest extra).
-  const lessonSkippedOf = s => { const st = AMC.load(s.id); return !!(st && st.finished && st.lesson && st.lesson.skipped && !st.lesson.done); };
+  const lessonSkippedOf = s => { const st = AMC.load(s.id); return !!(st && st.finished && st.lesson && st.lesson.skipped && !st.lesson.done && st.plan !== 'two'); };   // two groups done = the lesson's ideas were practiced
   const unfinished = s => { const st = AMC.load(s.id); return !(st && st.finished) || lessonSkippedOf(s); };
   const testToday = dated.find(s => s.date === today && s.test);
   const behindList = dated.filter(s => !s.test && s.date < today && unfinished(s));
