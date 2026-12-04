@@ -155,10 +155,10 @@ const P2 = [
 { t:'NT', skill:'NT.remainders',
   teach:{ title:'Days of the week repeat every 7', html:`<p>Full weeks don't change the day, so only the <b>remainder when you divide by 7</b> matters.</p>
     <div class="ex">100 days from Wednesday: 100 = 7 × 14 + <b>2</b> → 14 full weeks, then 2 more days → <b>Friday</b>.</div>` },
-  q:`Today is Saturday. What day of the week will it be 50 days from today?`,
-  c:['Monday','Sunday','Tuesday','Friday','Saturday'], a:1,
-  h:[`Divide 50 by 7 and keep only the remainder.`, `50 = 7 × 7 + 1. Move 1 day forward from Saturday.`],
-  steps:[`7 full weeks (49 days) bring you back to Saturday.`, `50 = 49 + 1, so move 1 more day.`, `Saturday + 1 day = <b>Sunday</b>.`] },
+  q:`Today is Thursday. What day of the week will it be 40 days from today?`,
+  c:['Monday','Tuesday','Wednesday','Friday','Sunday'], a:1,
+  h:[`Divide 40 by 7 and keep only the remainder.`, `40 = 7 × 5 + 5. Move 5 days forward from Thursday.`],
+  steps:[`5 full weeks (35 days) bring you back to Thursday.`, `40 = 35 + 5, so move 5 more days.`, `Thursday → Fri, Sat, Sun, Mon, <b>Tuesday</b>.`] },
 
 { t:'NT', skill:'NT.remainders',
   teach:{ title:'The digit-sum shortcut for 9', html:`<p>A number leaves the <b>same remainder as its digit sum</b> when divided by 9 (or by 3).</p>
@@ -226,7 +226,7 @@ registerSet({
   id: '2026-12-03-remainders', kind: 'practice', warmupFrom: '2026-12-02-divisors', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 3: Remainders & Patterns', title: '🔁 Day 3: Remainders &amp; Patterns',
   limitNote: 'Time to wrap up today\'s quest.',
-  intro: `<p class="big">Week 1 · Number Theory · Day 3. Read the lesson, then beat 8 problems. Reopen the lesson any time with 📘.</p>`,
-  lessonCards, topics: TOPIC, questions: Q, practice2: P2
+  intro: `<p class="big">Week 1 · Number Theory · Day 3. Reopen the lesson any time with 📘.</p>`,
+  lessonCards, topics: TOPIC, questions: Q, practice2: P2, groups: true
 });
 })();
