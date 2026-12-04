@@ -141,6 +141,72 @@ const Q = [
    `Remainder 1 → 1st digit → <b>7</b>.` ] }
 ];
 
+// 📘 "Learn as you go" group (two-group design, on by default from 2026-12-04): each problem carries a short lesson box (teach).
+const P2 = [
+{ t:'NT', skill:'NT.units',
+  teach:{ title:'Only the last digits matter', html:`<p>To get the units digit of a product, multiply <b>only the units digits</b>, and keep only the last digit each time.</p>
+    <div class="ex">23 × 47 × 89: 3 × 7 = 21 → keep 1; 1 × 9 = 9 → ends in <b>9</b>.</div>` },
+  q:`What is the units digit of 46 × 57 × 38 ?`,
+  c:['2','4','6','8','0'], a:2,
+  h:[`Work only with the last digits: 6, 7 and 8.`, `6 × 7 = 42 → keep 2. Then 2 × 8 = ?`],
+  steps:[`Last digits: 6, 7, 8.`, `6 × 7 = 42 → keep 2.`, `2 × 8 = 16 → units digit <b>6</b>.`, `Check: 46 × 57 × 38 = 99,636 ✓`] },
+
+{ t:'NT', skill:'NT.units',
+  teach:{ title:'Sums work the same way', html:`<p>For a sum, add the units digits (and keep the last digit). For a product, multiply them.</p>
+    <div class="ex">38 × 47 + 15: 8 × 7 = 56 → 6; then 6 + 5 = 11 → ends in <b>1</b>.</div>` },
+  q:`What is the units digit of 123 × 456 + 789 ?`,
+  c:['7','1','3','5','9'], a:0,
+  h:[`First the product: 3 × 6. Then add the 9.`, `3 × 6 = 18 → 8. Then 8 + 9 = 17 → ?`],
+  steps:[`123 × 456 ends like 3 × 6 = 18 → 8.`, `Add 789: 8 + 9 = 17 → units digit <b>7</b>.`, `Check: 56,088 + 789 = 56,877 ✓`] },
+
+{ t:'NT', skill:'NT.units',
+  teach:{ title:'Powers repeat in cycles', html:`<p>Keep multiplying <b>only the last digit</b> by the base until it comes back. That's the cycle.</p>
+    <div class="ex">Powers of 2: 2, 4, 8, 16 → 6, 32 → 2, … The cycle is <b>2, 4, 8, 6</b> (length 4).</div>` },
+  q:`The last digits of 8, 8², 8³, … repeat in a cycle. What is the units digit of 8<sup>5</sup> ?`,
+  c:['2','8','4','6','0'], a:1,
+  h:[`Find the cycle: 8, 8 × 8 = 64 → 4, 4 × 8 = 32 → 2, 2 × 8 = 16 → 6, …`, `The cycle 8, 4, 2, 6 has length 4. The 5th power starts the cycle again.`],
+  steps:[`Cycle of 8: 8, 4, 2, 6 (then back to 8).`, `Powers 1–4 use one full cycle; power 5 is the 1st digit again.`, `Units digit: <b>8</b>. (Check: 8⁵ = 32,768 ✓)`] },
+
+{ t:'NT', skill:'NT.units',
+  teach:{ title:'The 3-step method for huge powers', html:`<p><b>① Find the cycle. ② Divide the exponent by the cycle length. ③ The remainder is the position.</b></p>
+    <div class="ex">7<sup>2026</sup>: cycle 7, 9, 3, 1 (length 4). 2026 ÷ 4 = 506 remainder <b>2</b> → 2nd digit → <b>9</b>.</div>` },
+  q:`What is the units digit of 3<sup>2030</sup> ?`,
+  c:['1','3','9','7','5'], a:2,
+  h:[`① The cycle of 3 is 3, 9, 7, 1.`, `② 2030 ÷ 4 = 507 remainder 2. ③ Take the 2nd digit.`],
+  steps:[`① Cycle of 3: 3, 9, 7, 1 (length 4).`, `② 2030 = 4 × 507 + 2 → remainder 2.`, `③ 2nd digit of the cycle: <b>9</b>.`] },
+
+{ t:'NT', skill:'NT.units',
+  teach:{ title:'Remainder 0 means the LAST digit', html:`<p>If the exponent divides evenly by the cycle length, full cycles just finished, so use the <b>last</b> digit of the cycle.</p>
+    <div class="ex">3<sup>100</sup>: cycle 3, 9, 7, 1. 100 ÷ 4 leaves <b>0</b> → last digit → <b>1</b>. (Check small: 3⁴ = 81 ✓)</div>` },
+  q:`What is the units digit of 7<sup>2024</sup> ?`,
+  c:['3','7','9','0','1'], a:4,
+  h:[`The cycle of 7 is 7, 9, 3, 1. Find 2024 ÷ 4's remainder.`, `2024 ÷ 4 = 506 remainder 0. Remainder 0 → which digit?`],
+  steps:[`Cycle of 7: 7, 9, 3, 1.`, `2024 = 4 × 506 → remainder 0.`, `Remainder 0 → the LAST digit of the cycle → <b>1</b>. (Check: 7⁴ = 2401 ends in 1 ✓)`] },
+
+{ t:'NT', skill:'NT.units',
+  teach:{ title:'Short cycles: 4 and 9', html:`<p>Bases ending in 4 go 4, 6, 4, 6, … and bases ending in 9 go <b>9, 1, 9, 1</b>, …: an <b>odd</b> exponent gives the first digit, an <b>even</b> one the second.</p>
+    <div class="ex">4<sup>2027</sup>: 2027 is odd → <b>4</b>. 9<sup>10</sup>: 10 is even → <b>1</b>.</div>` },
+  q:`What is the units digit of 9<sup>2027</sup> ?`,
+  c:['1','9','3','7','0'], a:1,
+  h:[`Powers of 9: 9, 81, 729, … The cycle is 9, 1.`, `Is 2027 odd or even?`],
+  steps:[`Cycle of 9: 9, 1 (length 2).`, `2027 is odd → 1st digit of the cycle.`, `Units digit: <b>9</b>.`] },
+
+{ t:'NT', skill:'NT.units',
+  teach:{ title:'Big bases: only the base\'s last digit matters', html:`<p>A big base behaves like its last digit: 17<sup>17</sup> acts like 7<sup>17</sup>, and 2029<sup>5</sup> like 9<sup>5</sup>.</p>
+    <div class="ex">17<sup>17</sup>: use 7's cycle 7, 9, 3, 1; 17 ÷ 4 leaves 1 → <b>7</b>.</div>` },
+  q:`What is the units digit of 2022<sup>3</sup> ?`,
+  c:['2','4','6','8','0'], a:3,
+  h:[`2022 ends in 2, so it acts like 2³.`, `2³ = 8.`],
+  steps:[`Only the base's last digit matters: 2022 acts like 2.`, `2³ = 8, so the units digit is <b>8</b>.`] },
+
+{ t:'NT', skill:'NT.units',
+  teach:{ title:'Factorials end in 0 from 5! on', html:`<p>5! = 120, and every later factorial contains 2 × 5 = 10, so they <b>all end in 0</b>. Only the small ones matter.</p>
+    <div class="ex">1! + 2! + … + 50!: only 1 + 2 + 6 + 24 = 33 matters → ends in <b>3</b>.</div>` },
+  q:`What is the units digit of 3! + 4! + 5! + 6! + … + 20! ?`,
+  c:['4','6','3','9','0'], a:4,
+  h:[`From 5! on, every term ends in 0. Which terms are left?`, `Only 3! + 4! = 6 + 24 matter.`],
+  steps:[`5!, 6!, …, 20! all end in 0.`, `3! + 4! = 6 + 24 = 30.`, `Units digit: <b>0</b>.`] }
+];
 [0,2,2,4,3,5,5,4].forEach((r, i) => { Q[i].ref = r + 1; });   // which lesson card each problem uses
 
 // Typed concept questions (one per lesson card, same order as lessonCards). He types first; then he sees the model answer.
@@ -159,7 +225,7 @@ registerSet({
   id: '2026-12-04-units', kind: 'practice', warmupFrom: '2026-12-03-remainders', limitMin: 40, color: '#2f8f6f',
   titleText: 'Day 4: Units Digits & Cycles', title: '🔚 Day 4: Units Digits &amp; Cycles',
   limitNote: 'Time to wrap up today\'s quest.',
-  intro: `<p class="big">Week 1 · Number Theory · Day 4. Read the lesson, then beat 8 problems. Goal: every units-digit problem in under 1 minute! ⚡</p>`,
-  lessonCards, topics: TOPIC, questions: Q
+  intro: `<p class="big">Week 1 · Number Theory · Day 4. Goal: every units-digit problem in under 1 minute! ⚡</p>`,
+  lessonCards, topics: TOPIC, questions: Q, practice2: P2, groups: true
 });
 })();
