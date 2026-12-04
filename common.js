@@ -32,11 +32,11 @@ window.AMC = {
     } else if (!cur) out += `<div>🐢 Quick guesses lately: about <b>${qNow}</b> per 10 problems. Goal: 0!</div>`;
     out += `<div class="trail" title="Last ${Math.min(10, H.length)} quests and rounds: green = no quick guesses">${trail}</div>`;
     // ⏱ real AMC pace: time on solved problems ÷ trained pace (1.0× = test-ready)
-    const R = H.filter(x => x.real && x.pace), rNow = R.slice(-3), rWas = R.slice(-6, -3);
+    const R = H.filter(x => x.pace), rNow = R.slice(-3), rWas = R.slice(-6, -3);
     const avg = xs => xs.length ? Math.round(10 * xs.reduce((a, x) => a + x.pace, 0) / xs.length) / 10 : null;
     const onPace = R.reduce((a, x) => a + (x.onPace || 0), 0), solved = R.reduce((a, x) => a + (x.solved || 0), 0);
     if (R.length) {
-      const pNow = avg(rNow), pWas = avg(rWas), c = cur && cur.real && cur.pace ? Math.round(10 * cur.pace) / 10 : null;
+      const pNow = avg(rNow), pWas = avg(rWas), c = cur && cur.pace ? Math.round(10 * cur.pace) / 10 : null;
       out += `<div style="margin-top:6px">⏱ <b>Real AMC speed:</b> ${c !== null ? `this round you took <b>${c}×</b> the trained pace` : `lately about <b>${pNow}×</b> the trained pace`} <span class="small">(1× = test-ready)</span>.
         Solved at trained pace so far: <b>${onPace}</b> of ${solved}.</div>`;
       if (pWas !== null && pNow < pWas - 0.1) cheers.push(`🚀 You're getting faster on real AMC problems: ${pWas}× → <b>${pNow}×</b> the trained pace!`);
