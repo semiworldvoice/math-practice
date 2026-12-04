@@ -141,6 +141,73 @@ const Q = [
    `So the remainder is <b>3</b>. (Check: 7 × 721 = 5047 and 5050 − 5047 = 3 ✓)` ] }
 ];
 
+// 📘 "Learn as you go" group (two-group design, preview 2026-12-03): each problem carries a short lesson box (teach), shown without
+// pressing hint. Skip the lesson → this group first, then the 8 regular problems. Lesson done → the 8 regular problems (this group = bonus).
+const P2 = [
+{ t:'NT', skill:'NT.remainders',
+  teach:{ title:'What a remainder is', html:`<p>Dividing N by d gives <b>N = d × q + r</b>, and the remainder is always smaller than d.</p>
+    <div class="ex">"N leaves remainder 5 when divided by 8" means <b>N = 8k + 5</b>: start at 5 and keep adding 8 → 5, 13, 21, 29, …</div>` },
+  q:`A number N leaves remainder 5 when divided by 8. Which of these could be N?`,
+  c:['20','27','37','44','51'], a:2,
+  h:[`Write the list 8k + 5: start at 5 and keep adding 8.`, `5, 13, 21, 29, 37, … Which choice is on the list?`],
+  steps:[`Numbers with remainder 5 when divided by 8 are 5, 13, 21, 29, <b>37</b>, 45, …`, `Check: 37 = 8 × 4 + 5 ✓`, `The others: 20 → 4, 27 → 3, 44 → 4, 51 → 3.`] },
+
+{ t:'NT', skill:'NT.remainders',
+  teach:{ title:'Days of the week repeat every 7', html:`<p>Full weeks don't change the day, so only the <b>remainder when you divide by 7</b> matters.</p>
+    <div class="ex">100 days from Wednesday: 100 = 7 × 14 + <b>2</b> → 14 full weeks, then 2 more days → <b>Friday</b>.</div>` },
+  q:`Today is Saturday. What day of the week will it be 50 days from today?`,
+  c:['Monday','Sunday','Tuesday','Friday','Saturday'], a:1,
+  h:[`Divide 50 by 7 and keep only the remainder.`, `50 = 7 × 7 + 1. Move 1 day forward from Saturday.`],
+  steps:[`7 full weeks (49 days) bring you back to Saturday.`, `50 = 49 + 1, so move 1 more day.`, `Saturday + 1 day = <b>Sunday</b>.`] },
+
+{ t:'NT', skill:'NT.remainders',
+  teach:{ title:'The digit-sum shortcut for 9', html:`<p>A number leaves the <b>same remainder as its digit sum</b> when divided by 9 (or by 3).</p>
+    <div class="ex">2026 → 2 + 0 + 2 + 6 = 10 → 10 ÷ 9 leaves <b>1</b>. So 2026 ÷ 9 leaves remainder 1.</div>` },
+  q:`What is the remainder when 123,456 is divided by 9?`,
+  c:['0','4','6','8','3'], a:4,
+  h:[`Add the digits: 1 + 2 + 3 + 4 + 5 + 6.`, `The digit sum is 21. What does 21 leave when divided by 9?`],
+  steps:[`Digit sum: 1 + 2 + 3 + 4 + 5 + 6 = 21.`, `21 = 9 × 2 + 3 → remainder <b>3</b>.`, `Check: 9 × 13,717 = 123,453, and 123,456 − 123,453 = 3 ✓`] },
+
+{ t:'NT', skill:'NT.remainders',
+  teach:{ title:'Multiply the remainders, not the big numbers', html:`<p>Replace each number by its remainder <b>first</b>, then multiply.</p>
+    <div class="ex">(37 × 59) ÷ 5: 37 leaves 2, 59 leaves 4 → 2 × 4 = 8 → 8 leaves <b>3</b>.</div>` },
+  q:`What is the remainder when 43 × 78 is divided by 5?`,
+  c:['0','1','2','3','4'], a:4,
+  h:[`43 leaves 3 and 78 leaves 3 when divided by 5.`, `Multiply the remainders: 3 × 3 = 9. What does 9 leave when divided by 5?`],
+  steps:[`43 = 40 + 3 → remainder 3.`, `78 = 75 + 3 → remainder 3.`, `3 × 3 = 9 = 5 + 4 → remainder <b>4</b>.`, `Check: 43 × 78 = 3354, which ends in 4 ✓`] },
+
+{ t:'NT', skill:'NT.remainders',
+  teach:{ title:'Add the remainders too', html:`<p>Sums work the same way: add the remainders, then take the remainder again.</p>
+    <div class="ex">(48 + 76) ÷ 7: 48 leaves 6, 76 leaves 6 → 6 + 6 = 12 → 12 leaves <b>5</b>.</div>` },
+  q:`What is the remainder when 50 + 51 + 52 is divided by 7?`,
+  c:['5','6','0','2','4'], a:1,
+  h:[`49 is a multiple of 7, so 50 leaves 1. What do 51 and 52 leave?`, `The remainders are 1, 2 and 3. Add them.`],
+  steps:[`50 = 49 + 1, 51 = 49 + 2, 52 = 49 + 3.`, `Add the remainders: 1 + 2 + 3 = <b>6</b> (less than 7, so that's the remainder).`, `Check: 50 + 51 + 52 = 153 = 7 × 21 + 6 ✓`] },
+
+{ t:'NT', skill:'NT.remainders',
+  teach:{ title:'Repeating patterns (and the remainder-0 trap)', html:`<p>If a pattern repeats every k items, item n matches the remainder of n ÷ k.</p>
+    <div class="ex">red, blue, green, red, blue, green, … The 51st: 51 = 3 × 17 + <b>0</b>. Remainder 0 = a full cycle just ended → the <b>LAST</b> color, green.</div>` },
+  q:`The symbols ★ ● ▲ repeat forever: ★ ● ▲ ★ ● ▲ … What is the 60th symbol?`,
+  c:['★','●','▲','■','Cannot tell'], a:2,
+  h:[`The pattern repeats every 3 symbols. Find the remainder of 60 ÷ 3.`, `Remainder 0. Is that the first symbol or the last one?`],
+  steps:[`60 = 3 × 20 + 0.`, `Remainder 0 means 20 full cycles just finished.`, `So the 60th symbol is the last one in the cycle: <b>▲</b>.`] },
+
+{ t:'NT', skill:'NT.remainders',
+  teach:{ title:'The "remainder 1 every time" trick', html:`<p>If N leaves remainder 1 when divided by several numbers, then <b>N − 1 is a multiple of all of them</b>.</p>
+    <div class="ex">Remainder 1 when divided by 3, 4 and 5 → N − 1 = LCM(3, 4, 5) = 60 → N = <b>61</b>.</div>` },
+  q:`What is the smallest number greater than 1 that leaves remainder 1 when divided by 4, by 5, and by 6?`,
+  c:['21','31','41','61','121'], a:3,
+  h:[`N − 1 must be a multiple of 4, 5 and 6.`, `The smallest common multiple is LCM(4, 5, 6) = 60.`],
+  steps:[`N − 1 is divisible by 4, 5 and 6.`, `LCM(4, 5, 6) = 60, so N − 1 = 60 and N = <b>61</b>.`, `Check: 61 = 4·15 + 1 = 5·12 + 1 = 6·10 + 1 ✓ (121 also works but is not the smallest.)`] },
+
+{ t:'NT', skill:'NT.remainders',
+  teach:{ title:'Counting numbers with a given remainder', html:`<p>Numbers that leave remainder 3 when divided by 7 are <b>7k + 3</b>: 3, 10, 17, … Count the values of k.</p>
+    <div class="ex">From 1 to 100: the biggest is 94 = 7 × 13 + 3, so k = 0, 1, …, 13 → <b>14</b> numbers (not 13!).</div>` },
+  q:`How many numbers from 1 to 60 leave a remainder of 4 when divided by 9?`,
+  c:['6','7','8','9','5'], a:1,
+  h:[`List them: 4, 13, 22, … (keep adding 9).`, `The biggest one up to 60 is 58 = 9 × 6 + 4. So k goes from 0 to 6.`],
+  steps:[`The numbers are 9k + 4: 4, 13, 22, 31, 40, 49, 58.`, `The next one, 67, is too big.`, `k = 0, 1, …, 6 → <b>7</b> numbers.`] }
+];
 [1,2,2,4,3,5,0,2].forEach((r, i) => { Q[i].ref = r + 1; });   // which lesson card each problem uses
 
 // Typed concept questions (one per lesson card, same order as lessonCards). He types first; then he sees the model answer.
@@ -160,6 +227,6 @@ registerSet({
   titleText: 'Day 3: Remainders & Patterns', title: '🔁 Day 3: Remainders &amp; Patterns',
   limitNote: 'Time to wrap up today\'s quest.',
   intro: `<p class="big">Week 1 · Number Theory · Day 3. Read the lesson, then beat 8 problems. Reopen the lesson any time with 📘.</p>`,
-  lessonCards, topics: TOPIC, questions: Q
+  lessonCards, topics: TOPIC, questions: Q, practice2: P2
 });
 })();
