@@ -12,6 +12,10 @@
   let SET, Q, KEY, LIMIT, S, P, msg = '', paused = false, TEST = false;
   const stepShown = {};
   let nudged = {};
+  // 📘 two-group design (preview, 2026-12-03): sets with practice2 (problems that carry a "teach" lesson box).
+  // Lesson done → group A only (the regular problems; practice2 = optional bonus). Lesson skipped → practice2 first, then group A.
+  // On only with ?groups=1 (or set.groups === true once the parent decides to switch). Preview runs keep their own saved state.
+  let GROUPS = false, BONUS = false, GA = null, GB = null;
 
   function fail(text) {
     document.querySelector('.wrap').innerHTML =
@@ -167,14 +171,16 @@
   }
 
   // ---------------------------------------------------------------- state
+  const newQ = () => ({ wrong: [], hints: 0, solved: false, time: 0, solvedAt: null, seen: false, late: false,
+                        first: null, answer: null, testWrong: false, xp: 0, scored: false });
   function fresh() {
+    if (GROUPS && !BONUS) Q = GA;                         // the group plan is decided again when the problems start
     return { cur: 0, elapsed: 0, warned: false, sound: true, started: false, finished: false, sent: false, awarded: false,
              combo: 0, bestCombo: 0, fastSolos: 0, xpEarned: 0, newBadges: [],
              replay: !!(P.completed && P.completed[SET.id]),   // replays earn 25% XP and don't change mastery
              lesson: { card: 0, checks: {}, done: false, read: {}, sec: 0, recap: '' }, bossDmg: 0,
              uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-             q: Q.map(() => ({ wrong: [], hints: 0, solved: false, time: 0, solvedAt: null, seen: false, late: false,
-                               first: null, answer: null, testWrong: false, xp: 0, scored: false })) };
+             q: Q.map(newQ) };
   }
   function load() {
     try { const s = JSON.parse(localStorage.getItem(KEY)); return (s && s.q && s.q.length === Q.length) ? s : null; }
@@ -300,7 +306,7 @@
   // Lesson = [warm-up cards from yesterday] + today's cards + a final "explain it back" step.
   let WARM = [];                                         // filled by loadWarmup()
   const CARDS = () => SET.lessonCards || [];
-  const LCARDS = () => WARM.concat(CARDS());             // what the lesson screen walks through
+  const LCARDS = () => BONUS ? [] : WARM.concat(CARDS());   // what the lesson screen walks through (none for a bonus group)
   const words = html => String(html).replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
   const minRead = c => c.warm ? 0 : 15;                  // 15 s to read the card, then the typed "explain it" box opens
   const wc = t => String(t || '').trim().split(/\s+/).filter(Boolean).length;
@@ -541,13 +547,20 @@
         <div class="small">Solve it on paper, then tap your answer below. Problem not showing? <a href="${p.real.url}" target="_blank" rel="noopener">Open it in a new tab ↗</a></div></div>`;
     } else if (p.real) html += `<div class="realtag">🏆 Real AMC problem: <a href="${p.real.url}" target="_blank" rel="noopener">Open ${p.real.label} ↗</a>
       <div class="small">It opens in a new tab. Solve it there, then come back and tap your answer.</div></div>`;
+    if (p.teach) html += `<div class="teachbox"><div class="tlabel">📘 Learn it</div><h3>${p.teach.title}</h3>${p.teach.html}</div>
+      <div class="tryit">✏️ <b>Now you try:</b></div>`;
     return html + (p.q || '');
   }
 
   function render() {
     const i = S.cur, p = Q[i], r = S.q[i];
+    const firstVisit = !r.seen;
     r.seen = true;
-    $('qnum').textContent = `Question ${i + 1} of ${Q.length}`;
+    if (twoGroups()) {
+      const g1 = i < GB.length, n = g1 ? i + 1 : i - GB.length + 1;
+      $('qnum').textContent = `${g1 ? 'Group 1 of 2 · 📘 Learn as you go' : 'Group 2 of 2 · 💪 On your own'} · Question ${n} of ${g1 ? GB.length : GA.length}`;
+      if (firstVisit && i === GB.length && !msg) msg = '🎉 Group 1 done! Group 2 uses the same ideas, now on your own (no lesson box). You\'ve got this! 💪';
+    } else $('qnum').textContent = (BONUS ? '🎯 Bonus group · 📘 Learn as you go · ' : '') + `Question ${i + 1} of ${Q.length}`;
     const qh = questionHTML(p);
     if ($('qtext').dataset.qh !== qh) { $('qtext').innerHTML = qh; $('qtext').dataset.qh = qh; fitRealCrop(); }   // don't reload the problem window on every click
     const review = TEST && S.finished;
@@ -695,7 +708,15 @@
     }
     return -1;
   }
-  function go(i) { S.cur = i; msg = ''; render(); }
+  function go(i) { planGroups(); S.cur = i; msg = ''; render(); }
+  // decided once, when the problems start: did he do the lesson?
+  function planGroups() {
+    if (!GROUPS || BONUS || S.plan) return;
+    S.plan = S.lesson.done ? 'one' : 'two';
+    if (S.plan === 'two') { Q = GB.concat(GA); S.q = GB.map(newQ).concat(S.q); }
+    save();
+  }
+  const twoGroups = () => GROUPS && !BONUS && S.plan === 'two';
   function next() {
     if (TEST && !S.finished) { go((S.cur + 1) % Q.length); return; }
     const j = nextOpen(S.cur);
@@ -817,12 +838,13 @@
     else if (SET.kind === 'amc10') headline = `AMC 10 estimate ${amc10}/150 (${timedSolo}/${n} alone within ${SET.limitMin} min)`;
     else headline = `${solo}/${n} solved alone on the 1st try`;
     if (!TEST && LCARDS().length && S.lesson && S.lesson.skipped && !S.lesson.done) headline += ' · ⚡ lesson skipped';
+    if (twoGroups()) headline += ' · 📘 did both groups';
     return { n, solo, timedSolo, helped, shown, unfinished, guessed, slow, quick, stars: totalStars(), maxStars: n * 3, topics, weakest, amc10, headline };
   }
 
   function payload(sm) {
     return {
-      uid: S.uid, set: SET.id, title: SET.titleText, kind: SET.kind, mode: TEST ? 'test' : SET.realRound ? 'real' : 'learn',
+      uid: S.uid, set: SET.id + (BONUS ? '-bonus' : ''), title: SET.titleText + (BONUS ? ' (bonus group)' : ''), kind: SET.kind, mode: TEST ? 'test' : SET.realRound ? 'real' : 'learn',
       finishedAt: new Date().toLocaleString('en-US'),
       headline: sm.headline, solo: sm.solo, timedSolo: sm.timedSolo, helped: sm.helped, shown: sm.shown,
       unfinished: sm.unfinished, guessed: sm.guessed, slow: sm.slow, quick: sm.quick, stars: sm.stars, maxStars: sm.maxStars,
@@ -877,6 +899,8 @@
       <div class="lvl">Level ${lp.L} · ${AMC.levelName(lp.L)} <div class="bar"><div style="width:${lp.pct}%"></div></div><span class="small">${lp.into} / ${lp.need} XP to Level ${lp.L + 1}</span></div>
       <div>🔥 Streak: <b>${P.streak} day${P.streak === 1 ? '' : 's'}</b></div>
       ${badgesHTML}
+      ${GROUPS && !BONUS && S.plan === 'one' ? `<p><a class="btn primary" href="play.html?set=${encodeURIComponent(SET.id)}&groups=1&bonus=1">🎯 Want more? Bonus: ${GB.length} "learn as you go" problems →</a></p>` : ''}
+      ${twoGroups() ? `<p>💪 You finished <b>both groups: ${Q.length} problems</b>! That's a lot of practice.</p>` : ''}
       ${TEST ? '' : AMC.habitHTML(P, SET.id)}
       ${skillsHTML ? '<h3 style="margin-bottom:4px">Your skills</h3>' + skillsHTML : ''}
       <p class="small" style="margin-top:10px"><a href="map.html">🗺 See your full skill map</a></p>`;
@@ -923,7 +947,7 @@
     const rb = $('realBtn');
     if (rb) {
       const go = SET.realRound ? `play.html?set=real&skills=${encodeURIComponent(SET.skills.join(','))}`
-        : (!TEST && !SET.review && SET.kind !== 'amc10' && (!LCARDS().length || S.lesson.done)) ? `play.html?set=real&from=${encodeURIComponent(SET.id)}` : '';   // assigned work first: the lesson counts
+        : (!TEST && !SET.review && SET.kind !== 'amc10' && (!LCARDS().length || S.lesson.done || twoGroups())) ? `play.html?set=real&from=${encodeURIComponent(SET.id)}` : '';   // assigned work first: the lesson counts
       rb.style.display = go ? '' : 'none';
       if (go) { rb.href = go; rb.textContent = SET.realRound ? `🏆 Keep going: ${REAL_N} more real AMC problems →` : '🏆 Next: real AMC problems on today\'s skills →'; }
     }
@@ -944,6 +968,14 @@
 
   function init() {
     Q = SET.questions; KEY = AMC.key(SET.id); LIMIT = (SET.limitMin || 40) * 60; TEST = SET.mode === 'test';
+    const qsp = new URLSearchParams(location.search);
+    GROUPS = !!(SET.practice2 && SET.practice2.length && !TEST && (qsp.get('groups') === '1' || SET.groups === true));
+    if (GROUPS) {
+      GA = SET.questions; GB = SET.practice2; BONUS = qsp.get('bonus') === '1';
+      if (qsp.get('groups') === '1') KEY += '-groups';      // preview: never touches the regular quest's saved progress
+      if (BONUS) { KEY += '-bonus'; Q = GB; }
+      else { try { const s0 = JSON.parse(localStorage.getItem(KEY)); if (s0 && s0.plan === 'two') Q = GB.concat(GA); } catch (e) {} }
+    }
     // lessons are always open; real tests (catalog test: true) wait for their day so they stay a fair benchmark
     const entry = (window.CATALOG || []).find(c => c.id === SET.id);
     if (entry && entry.test && entry.date > AMC.today() && new URLSearchParams(location.search).get('all') !== '1' && !AMC.preview) {
@@ -958,11 +990,15 @@
     $('setTitle').innerHTML = SET.title;
     const cards = CARDS();
     $('intro').innerHTML = (SET.intro || '') +
-      (cards.length ? `<div class="lesson">${WARM.length ? `<b>🧠 First: ${WARM.length} warm-up questions from yesterday</b> (from memory, no peeking!)<br><br>` : ''}
+      (cards.length && !BONUS ? `<div class="lesson">${WARM.length ? `<b>🧠 First: ${WARM.length} warm-up questions from yesterday</b> (from memory, no peeking!)<br><br>` : ''}
         <b>📘 Today's lesson (${cards.length} cards):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
         <span class="small">🐢 <b>How each card works:</b> read it carefully, then ✍️ explain the idea in your own words (the answer box opens after 15 seconds), compare with Coach's version, and answer the ✋ check. At the end, write the key ideas back. Explaining is what makes it stick! +3 XP per answer, +30 XP for finishing the lesson.
         <br>📄 <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener"><b>Open the lecture notes (PDF)</b></a> on screen, or print them and fill them in as you go. (The 📄 button at the top opens them any time.)</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
+      (GROUPS && !BONUS ? `<div class="lesson" style="border-left:5px solid #5a7bd8">🆕 <b>Two ways to do today's quest:</b><ul style="margin:6px 0 0">
+        <li>📘 <b>Do the lesson</b> → then <b>${GA.length} problems</b>.</li>
+        <li>⚡ <b>Skip the lesson</b> → <b>${GB.length + GA.length} problems</b>: first ${GB.length} "learn as you go" problems (a short lesson box sits right on each one), then ${GA.length} on your own.</li></ul></div>` : '') +
+      (BONUS ? `<div class="lesson">🎯 <b>Bonus group:</b> ${GB.length} more problems, each with a short 📘 lesson box right on it. Extra practice = extra XP!</div>` : '') +
       (SET.boss ? `<div class="lesson">⚔️ <b>Boss battle!</b> Every problem you solve damages the ${SET.boss.icon || '🐉'} <b>${SET.boss.name}</b>. First-try solves hit hardest (💥 3), hints still hit (2), and learning from the solution hits for 1.</div>` : '');
     $('limitBanner').textContent = `⏰ ${SET.limitMin} minutes! ${SET.limitNote || 'That\'s the time for this set.'} ${TEST ? 'Finish your last answers and tap 🏁.' : 'Great effort. Keep going if you want.'}`;
     S = load() || fresh();
@@ -986,6 +1022,7 @@
     $('lessonSkip').onclick = () => { if (!S.lesson.done) S.lesson.skipped = true; S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; save(); if (S.finished) showResults(); else { show('quiz'); go(S.cur); } };
     $('jumpBtn').onclick = jumpToProblems;
     $('jumpBtn').style.display = (LCARDS().length && !TEST && !S.finished) ? '' : 'none';
+    if (GROUPS && !BONUS) $('jumpBtn').textContent = `⚡ Skip the lesson: ${GB.length + GA.length} problems (the lesson is built into the first ${GB.length})`;
     if (LCARDS().length && !TEST && !S.started) $('goBtn').textContent = '📘 Start with the lesson →';
     $('lessonLaterBtn').onclick = () => { S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; startLesson(); };
     $('hintBtn').onclick = hint;
