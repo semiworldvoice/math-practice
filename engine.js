@@ -16,6 +16,9 @@
   // Lesson done → group A only (the regular problems; practice2 = optional bonus). Lesson skipped → practice2 first, then group A.
   // On only with ?groups=1 (or set.groups === true once the parent decides to switch). Preview runs keep their own saved state.
   let GROUPS = false, BONUS = false, GA = null, GB = null;
+  // 🏆 daily quests (dated practice sets) end with REAL_N real past AMC 8 problems on the day's skills (parent, 2026-12-03:
+  // "16 problems and 5 AMC problems"). Picks are saved in S.realPicks; a bank real problem is marked by its pace goal (p.goal).
+  let BASEQ = null, REALADD = false;
 
   function fail(text) {
     document.querySelector('.wrap').innerHTML =
@@ -69,31 +72,14 @@
     const sameSkills = R.cur && R.cur.skills.join() === skills.join();
     const curSt = R.cur ? AMC.load(R.cur.id) : null;
     if (!(sameSkills && !(curSt && curSt.finished))) {
-      // new round: up to 2 earlier misses that are due again, then fresh problems closest to his level
-      const pool = []; skills.forEach(s => (B.skills[s] || []).forEach(pr => { if (!pool.some(x => x.pr === pr)) pool.push({ pr, skill: s }); }));
-      const target = skills.reduce((a, s) => a + (R.lvl[s] || 5), 0) / skills.length;
-      const seen = pr => R.seen[pr];
-      const retry = pool.filter(x => seen(x.pr) && seen(x.pr).best !== 'solo' && seen(x.pr).tries < 3 && AMC.addDays(seen(x.pr).day, 3) <= today)
-        .sort((a, b) => seen(a.pr).day.localeCompare(seen(b.pr).day)).slice(0, 2);
-      const fresh = pool.filter(x => !seen(x.pr)).sort((a, b) => Math.abs(realInfo(a.pr).d - target) - Math.abs(realInfo(b.pr).d - target) || realInfo(a.pr).d - realInfo(b.pr).d);
-      let picks = retry.concat(fresh.slice(0, REAL_N - retry.length));
-      if (picks.length < REAL_N) picks = picks.concat(pool.filter(x => seen(x.pr) && seen(x.pr).best !== 'solo' && !picks.includes(x)).slice(0, REAL_N - picks.length));
+      const picks = pickReal(B, skills, R, REAL_N, []);
       if (!picks.length) { fail('🎉 You have solved every real AMC problem we have on this topic! Pick another topic on the home page.'); return; }
-      picks.sort((a, b) => realInfo(a.pr).d - realInfo(b.pr).d);
       R.n++; R.cur = { id: 'real-' + R.n, skills, picks, from: fromTitle || '' };
       AMC.saveProfile(prof);
     }
     const names = skills.map(s => (skillInfo(s) || { name: s }).name);
     const topics = {}; skills.forEach(s => { const t = s.split('.')[0]; topics[t] = (window.SKILLS[t] || { name: t }).name; });
-    const questions = R.cur.picks.map(x => {
-      const ri = realInfo(x.pr), si = skillInfo(x.skill), back = R.seen[x.pr];
-      return { t: x.skill.split('.')[0], skill: x.skill, pr: x.pr, goal: AMC.paceGoal(ri.d),   // pr = 'year-number'; goal = trained pace (s)
-        real: { label: ri.label, url: ri.url, sol: ri.sol },
-        q: `<div class="small">🗺 Skill: <b>${si ? si.name : x.skill}</b> · difficulty ${'●'.repeat(Math.min(5, Math.ceil(ri.d / 5)))}${'○'.repeat(5 - Math.min(5, Math.ceil(ri.d / 5)))}${back ? ' · 🔁 back for another try' : ''}</div>`,
-        c: ['', '', '', '', ''], a: 'ABCDE'.indexOf(B.keys[ri.y][ri.n - 1]),
-        h: [`🔑 <b>Which tool fits?</b> ${si ? si.idea : ''} Write down what the problem asks, then try the tool on paper.`,
-            `Open the <a href="${ri.hints}" target="_blank" rel="noopener">hints page ↗</a> and read <b>only the "Small hint"</b> (the answer is further down, so don't scroll!). Then try again here.`] };
-    });
+    const questions = R.cur.picks.map(x => realQuestionFor(B, x, R));
     SET = { id: R.cur.id, kind: 'practice', realRound: true, skills, limitMin: 40, color: '#b07800',
       titleText: 'Real AMC round: ' + names.join(' + '), title: '🏆 Real AMC Round: ' + names.join(' + '),
       intro: `<p class="big">These are <b>real problems from past AMC 8 contests</b>${R.cur.from ? `, on the same skills as <b>${R.cur.from}</b>` : ''}. This is what the real test feels like! 🏆</p>
@@ -104,11 +90,34 @@
       topics, questions };
     init();
   }
+  // up to 2 earlier misses that are due again, then fresh problems closest to his level (avoid = problems to leave out)
+  function pickReal(B, skills, R, n, avoid) {
+    const today = AMC.today(), skip = new Set(avoid || []);
+    const pool = []; skills.forEach(s => (B.skills[s] || []).forEach(pr => { if (!skip.has(pr) && !pool.some(x => x.pr === pr)) pool.push({ pr, skill: s }); }));
+    const target = skills.reduce((a, s) => a + (R.lvl[s] || 5), 0) / skills.length;
+    const seen = pr => R.seen[pr];
+    const retry = pool.filter(x => seen(x.pr) && seen(x.pr).best !== 'solo' && seen(x.pr).tries < 3 && AMC.addDays(seen(x.pr).day, 3) <= today)
+      .sort((a, b) => seen(a.pr).day.localeCompare(seen(b.pr).day)).slice(0, 2);
+    const unseen = pool.filter(x => !seen(x.pr)).sort((a, b) => Math.abs(realInfo(a.pr).d - target) - Math.abs(realInfo(b.pr).d - target) || realInfo(a.pr).d - realInfo(b.pr).d);
+    let picks = retry.concat(unseen.slice(0, n - retry.length));
+    if (picks.length < n) picks = picks.concat(pool.filter(x => seen(x.pr) && seen(x.pr).best !== 'solo' && !picks.includes(x)).slice(0, n - picks.length));
+    return picks.sort((a, b) => realInfo(a.pr).d - realInfo(b.pr).d);
+  }
+  function realQuestionFor(B, x, R) {
+      const ri = realInfo(x.pr), si = skillInfo(x.skill), back = (R.seen || {})[x.pr];
+      return { t: x.skill.split('.')[0], skill: x.skill, pr: x.pr, goal: AMC.paceGoal(ri.d),   // pr = 'year-number'; goal = trained pace (s)
+        real: { label: ri.label, url: ri.url, sol: ri.sol },
+        q: `<div class="small">🗺 Skill: <b>${si ? si.name : x.skill}</b> · difficulty ${'●'.repeat(Math.min(5, Math.ceil(ri.d / 5)))}${'○'.repeat(5 - Math.min(5, Math.ceil(ri.d / 5)))}${back ? ' · 🔁 back for another try' : ''}</div>`,
+        c: ['', '', '', '', ''], a: 'ABCDE'.indexOf(B.keys[ri.y][ri.n - 1]),
+        h: [`🔑 <b>Which tool fits?</b> ${si ? si.idea : ''} Write down what the problem asks, then try the tool on paper.`,
+            `Open the <a href="${ri.hints}" target="_blank" rel="noopener">hints page ↗</a> and read <b>only the "Small hint"</b> (the answer is further down, so don't scroll!). Then try again here.`] };
+  }
   // after a real round: remember each problem's best result and move his level per skill
   function updateReal() {
     const R = P.real = Object.assign({ n: 0, seen: {}, lvl: {}, cur: null }, P.real || {}), today = AMC.today();
     const rank = { solo: 3, second: 2, hint: 2, shown: 1 };
     Q.forEach((p, i) => {
+      if (!p.goal || !S.q[i].seen) return;                // only real bank problems he actually opened
       const st = status(i), old = R.seen[p.pr] || { tries: 0, best: '' };
       const best = (rank[st] || 0) > (rank[old.best] || 0) ? st : old.best;
       R.seen[p.pr] = { day: today, tries: old.tries + 1, best, last: st };
@@ -158,7 +167,8 @@
   }
   function scheduleReview(i, st) {
     const p = Q[i], today = AMC.today();
-    if (SET.realRound) return;                 // real rounds bring their own misses back (P.real.seen)
+    if (SET.realRound || p.goal || p.teach) return;   // real problems come back via P.real.seen; learn-as-you-go problems carry their own lesson
+    const qi = SET.questions.indexOf(p); if (qi >= 0) i = qi;   // the review key is the index in the set file (groups shift positions)
     P.review = P.review || [];
     if (SET.review) {
       const [sid, idx] = p.reviewKey.split('#'), k = P.review.findIndex(r => r.set === sid && r.i === +idx);
@@ -174,7 +184,7 @@
   const newQ = () => ({ wrong: [], hints: 0, solved: false, time: 0, solvedAt: null, seen: false, late: false,
                         first: null, answer: null, testWrong: false, xp: 0, scored: false });
   function fresh() {
-    if (GROUPS && !BONUS) Q = GA;                         // the group plan is decided again when the problems start
+    if (BASEQ) Q = BASEQ;                                 // the group plan (and the real AMC picks) are decided again when the problems start
     return { cur: 0, elapsed: 0, warned: false, sound: true, started: false, finished: false, sent: false, awarded: false,
              combo: 0, bestCombo: 0, fastSolos: 0, xpEarned: 0, newBadges: [],
              replay: !!(P.completed && P.completed[SET.id]),   // replays earn 25% XP and don't change mastery
@@ -556,10 +566,17 @@
     const i = S.cur, p = Q[i], r = S.q[i];
     const firstVisit = !r.seen;
     r.seen = true;
-    if (twoGroups()) {
-      const g1 = i < GB.length, n = g1 ? i + 1 : i - GB.length + 1;
-      $('qnum').textContent = `${g1 ? 'Group 1 of 2 · 📘 Learn as you go' : 'Group 2 of 2 · 💪 On your own'} · Question ${n} of ${g1 ? GB.length : GA.length}`;
-      if (firstVisit && i === GB.length && !msg) msg = '🎉 Group 1 done! Group 2 uses the same ideas, now on your own (no lesson box). You\'ve got this! 💪';
+    const nB = twoGroups() ? GB.length : 0, nR = (S.realPicks || []).length, nA = Q.length - nB - nR;
+    const groups = [];
+    if (nB) groups.push({ name: '📘 Learn as you go', from: 0, len: nB });
+    groups.push({ name: nB ? '💪 On your own' : '✏️ Practice', from: nB, len: nA });
+    if (nR) groups.push({ name: '🏆 Real AMC problems', from: nB + nA, len: nR });
+    if (groups.length > 1) {
+      const k = groups.findIndex(g => i >= g.from && i < g.from + g.len), g = groups[k];
+      $('qnum').textContent = `Group ${k + 1} of ${groups.length} · ${g.name} · Question ${i - g.from + 1} of ${g.len}`;
+      if (firstVisit && k > 0 && i === g.from && !msg) msg = i >= nB + nA
+        ? '🏆 Practice done! Now 5 real problems from past AMC 8 contests on today\'s skills. ⏱ A timer shows the trained AMC pace. Careful beats fast!'
+        : '🎉 Group 1 done! Group 2 uses the same ideas, now on your own (no lesson box). You\'ve got this! 💪';
     } else $('qnum').textContent = (BONUS ? '🎯 Bonus group · 📘 Learn as you go · ' : '') + `Question ${i + 1} of ${Q.length}`;
     const qh = questionHTML(p);
     if ($('qtext').dataset.qh !== qh) { $('qtext').innerHTML = qh; $('qtext').dataset.qh = qh; fitRealCrop(); }   // don't reload the problem window on every click
@@ -644,7 +661,7 @@
   function renderPTimer() {
     const el = $('ptimer'); if (!el) return;
     const p = Q[S.cur], r = S.q[S.cur];
-    if (!SET.realRound || !p.goal) { el.style.display = 'none'; return; }
+    if (!p.goal) { el.style.display = 'none'; return; }
     const pct = Math.min(100, Math.round(100 * r.time / p.goal)), over = r.time > p.goal;
     el.style.display = '';
     el.innerHTML = r.solved
@@ -711,11 +728,20 @@
   function go(i) { planGroups(); S.cur = i; msg = ''; render(); }
   // decided once, when the problems start: did he do the lesson?
   function planGroups() {
-    if (!GROUPS || BONUS || S.plan) return;
-    S.plan = S.lesson.done ? 'one' : 'two';
+    if (S.plan || S.finished || BONUS || TEST || SET.realRound || SET.review || (!GROUPS && !REALADD)) return;
+    const started = S.q.some(r => r.seen || r.solved || r.wrong.length);   // begun before this design: keep its problems where they are
+    S.plan = GROUPS && !started && !S.lesson.done ? 'two' : 'one';
     if (S.plan === 'two') { Q = GB.concat(GA); S.q = GB.map(newQ).concat(S.q); }
+    if (REALADD) {
+      const R = realR(), open = R.cur && !((AMC.load(R.cur.id) || {}).finished) ? R.cur.picks.map(x => x.pr) : [];
+      S.realPicks = pickReal(window.REAL_BANK, realSkills(), R, REAL_N, open).map(x => ({ pr: x.pr, skill: x.skill }));
+      const rq = S.realPicks.map(x => realQuestionFor(window.REAL_BANK, x, R));
+      Q = Q.concat(rq); S.q = S.q.concat(rq.map(newQ));
+    }
     save();
   }
+  const realR = () => Object.assign({ n: 0, seen: {}, lvl: {}, cur: null }, (P || AMC.getProfile()).real || {});
+  const realSkills = () => [...new Set(SET.questions.concat(SET.practice2 || []).map(q => q.skill).filter(s => s && window.REAL_BANK && (REAL_BANK.skills[s] || []).length))];
   const twoGroups = () => GROUPS && !BONUS && S.plan === 'two';
   function next() {
     if (TEST && !S.finished) { go((S.cur + 1) % Q.length); return; }
@@ -768,7 +794,7 @@
       P.streak = (P.lastDay === AMC.dayBefore(today)) ? P.streak + 1 : 1;
       P.lastDay = today; P.bestStreak = Math.max(P.bestStreak || 0, P.streak);
     }
-    if (SET.realRound) updateReal();
+    if (!TEST && Q.some(p => p.goal)) updateReal();
     recordHabit();
     if (S.replay) { AMC.saveProfile(P); return; }          // no completion bonus for replays
     P.setsDone = (P.setsDone || 0) + 1;
@@ -795,8 +821,8 @@
     const h = { day: AMC.today(), id: SET.id, real: !!SET.realRound, n: idx.length,
       quick: idx.filter(i => S.q[i].firstOk === false && S.q[i].firstSec < 20).length,
       first: Math.round(idx.reduce((a, i) => a + S.q[i].firstSec, 0) / idx.length) };
-    if (SET.realRound) {
-      const sol = all.filter(i => S.q[i].solved && Q[i].goal);
+    const sol = all.filter(i => S.q[i].solved && Q[i].goal);
+    if (sol.length) {
       h.solved = sol.length; h.onPace = sol.filter(i => independent(i) && S.q[i].time <= Q[i].goal).length;
       if (sol.length) h.pace = Math.round(100 * sol.reduce((a, i) => a + S.q[i].time / Q[i].goal, 0) / sol.length) / 100;   // 1 = trained pace
     }
@@ -839,6 +865,8 @@
     else headline = `${solo}/${n} solved alone on the 1st try`;
     if (!TEST && LCARDS().length && S.lesson && S.lesson.skipped && !S.lesson.done) headline += ' · ⚡ lesson skipped';
     if (twoGroups()) headline += ' · 📘 did both groups';
+    const rIdx = idx.filter(i => Q[i].goal);
+    if (rIdx.length && !SET.realRound) headline += ` · 🏆 real AMC ${rIdx.filter(independent).length} of ${rIdx.length}`;
     return { n, solo, timedSolo, helped, shown, unfinished, guessed, slow, quick, stars: totalStars(), maxStars: n * 3, topics, weakest, amc10, headline };
   }
 
@@ -854,10 +882,10 @@
       xpEarned: S.xpEarned, totalXP: P.xp, level: AMC.levelFor(P.xp), streak: P.streak,
       badges: S.newBadges.map(b => AMC.BADGES[b].name).join(', '),
       answers: TEST ? S.q.map(r => r.answer === null ? '-' : LET[r.answer]).join('')
-        : SET.realRound ? Q.map((q, i) => `${q.real.label}: ${LABEL[status(i)]}`).join('; ') : '',
+        : Q.map((q, i) => q.goal ? `${q.real.label}: ${LABEL[status(i)]}` : null).filter(Boolean).join('; '),
       ...lessonStats(),
       questions: Q.map((q, i) => ({
-        n: i + 1, topic: SET.realRound && q.real ? q.real.label : (SET.topics[q.t] || q.t), skill: q.skill || '',
+        n: i + 1, topic: q.goal ? q.real.label : (SET.topics[q.t] || q.t), skill: q.skill || '',
         result: LABEL[status(i)] + (S.q[i].solved && S.q[i].solvedAt > LIMIT ? ' (after time limit)' : ''),
         wrong: S.q[i].wrong.map(k => LET[k]).join(' '),
         hints: Math.min(S.q[i].hints, 2) + (S.q[i].hints >= 3 ? ' + solution' : ''), sec: S.q[i].time,
@@ -900,7 +928,7 @@
       <div>🔥 Streak: <b>${P.streak} day${P.streak === 1 ? '' : 's'}</b></div>
       ${badgesHTML}
       ${GROUPS && !BONUS && S.plan === 'one' ? `<p><a class="btn primary" href="play.html?set=${encodeURIComponent(SET.id)}&groups=1&bonus=1">🎯 Want more? Bonus: ${GB.length} "learn as you go" problems →</a></p>` : ''}
-      ${twoGroups() ? `<p>💪 You finished <b>both groups: ${Q.length} problems</b>! That's a lot of practice.</p>` : ''}
+      ${twoGroups() ? `<p>💪 You finished <b>both groups: ${GB.length + GA.length} practice problems</b>${(S.realPicks || []).length ? ` and ${S.realPicks.length} real AMC problems` : ''}! That's a lot of practice.</p>` : ''}
       ${TEST ? '' : AMC.habitHTML(P, SET.id)}
       ${skillsHTML ? '<h3 style="margin-bottom:4px">Your skills</h3>' + skillsHTML : ''}
       <p class="small" style="margin-top:10px"><a href="map.html">🗺 See your full skill map</a></p>`;
@@ -974,7 +1002,6 @@
       GA = SET.questions; GB = SET.practice2; BONUS = qsp.get('bonus') === '1';
       if (qsp.get('groups') === '1') KEY += '-groups';      // preview: never touches the regular quest's saved progress
       if (BONUS) { KEY += '-bonus'; Q = GB; }
-      else { try { const s0 = JSON.parse(localStorage.getItem(KEY)); if (s0 && s0.plan === 'two') Q = GB.concat(GA); } catch (e) {} }
     }
     // lessons are always open; real tests (catalog test: true) wait for their day so they stay a fair benchmark
     const entry = (window.CATALOG || []).find(c => c.id === SET.id);
@@ -984,6 +1011,12 @@
       return;
     }
     if (entry && entry.date) { $('notesBtn').href = 'notes/' + SET.id + '.pdf'; $('notesBtn').style.display = ''; }
+    BASEQ = SET.realRound || SET.review ? null : (BONUS ? GB : SET.questions);
+    REALADD = !TEST && !BONUS && !SET.realRound && !SET.review && SET.kind === 'practice' && !!(entry && entry.date) && realSkills().length > 0;
+    if (BASEQ) { try { const s0 = JSON.parse(localStorage.getItem(KEY)); if (s0 && s0.plan) {   // rebuild the saved plan so the saved progress fits
+      Q = (s0.plan === 'two' && GROUPS ? GB : []).concat(BASEQ);
+      if (s0.realPicks && s0.realPicks.length && window.REAL_BANK) Q = Q.concat(s0.realPicks.map(x => realQuestionFor(REAL_BANK, x, realR())));
+    } } catch (e) {} }
     P = AMC.getProfile();
     if (SET.color) document.documentElement.style.setProperty('--blue', SET.color);
     document.title = SET.titleText || 'Math Practice';
@@ -996,8 +1029,9 @@
         <br>📄 <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener"><b>Open the lecture notes (PDF)</b></a> on screen, or print them and fill them in as you go. (The 📄 button at the top opens them any time.)</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
       (GROUPS && !BONUS ? `<div class="lesson" style="border-left:5px solid #5a7bd8">🆕 <b>Two ways to do today's quest:</b><ul style="margin:6px 0 0">
-        <li>📘 <b>Do the lesson</b> → then <b>${GA.length} problems</b>.</li>
-        <li>⚡ <b>Skip the lesson</b> → <b>${GB.length + GA.length} problems</b>: first ${GB.length} "learn as you go" problems (a short lesson box sits right on each one), then ${GA.length} on your own.</li></ul></div>` : '') +
+        <li>📘 <b>Do the lesson</b> → then <b>${GA.length} problems</b>${REALADD ? ' + 🏆 5 real AMC problems' : ''}.</li>
+        <li>⚡ <b>Skip the lesson</b> → <b>${GB.length + GA.length} problems</b>${REALADD ? ' + 🏆 5 real AMC problems' : ''}: first ${GB.length} "learn as you go" problems (a short lesson box sits right on each one), then ${GA.length} on your own.</li></ul></div>`
+        : REALADD ? `<div class="lesson">🏆 <b>After the practice:</b> 5 real problems from past AMC 8 contests on today's skills, picked for your level.</div>` : '') +
       (BONUS ? `<div class="lesson">🎯 <b>Bonus group:</b> ${GB.length} more problems, each with a short 📘 lesson box right on it. Extra practice = extra XP!</div>` : '') +
       (SET.boss ? `<div class="lesson">⚔️ <b>Boss battle!</b> Every problem you solve damages the ${SET.boss.icon || '🐉'} <b>${SET.boss.name}</b>. First-try solves hit hardest (💥 3), hints still hit (2), and learning from the solution hits for 1.</div>` : '');
     $('limitBanner').textContent = `⏰ ${SET.limitMin} minutes! ${SET.limitNote || 'That\'s the time for this set.'} ${TEST ? 'Finish your last answers and tap 🏁.' : 'Great effort. Keep going if you want.'}`;
@@ -1014,7 +1048,7 @@
     };
     $('resumeBtn').onclick = () => {
       if (S.finished) showResults();
-      else if (LCARDS().length && !S.lesson.done && !TEST) startLesson();
+      else if (LCARDS().length && !S.lesson.done && !S.lesson.skipped && !TEST) startLesson();   // skipped: back to the problems
       else { show('quiz'); go(S.cur); }
     };
     $('cardNext').onclick = cardNext;
@@ -1022,7 +1056,7 @@
     $('lessonSkip').onclick = () => { if (!S.lesson.done) S.lesson.skipped = true; S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; save(); if (S.finished) showResults(); else { show('quiz'); go(S.cur); } };
     $('jumpBtn').onclick = jumpToProblems;
     $('jumpBtn').style.display = (LCARDS().length && !TEST && !S.finished) ? '' : 'none';
-    if (GROUPS && !BONUS) $('jumpBtn').textContent = `⚡ Skip the lesson: ${GB.length + GA.length} problems (the lesson is built into the first ${GB.length})`;
+    if (GROUPS && !BONUS) $('jumpBtn').textContent = `⚡ Skip the lesson: ${GB.length + GA.length} problems${REALADD ? ' + 5 AMC' : ''} (the lesson is built into the first ${GB.length})`;
     if (LCARDS().length && !TEST && !S.started) $('goBtn').textContent = '📘 Start with the lesson →';
     $('lessonLaterBtn').onclick = () => { S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; startLesson(); };
     $('hintBtn').onclick = hint;
@@ -1060,7 +1094,7 @@
         hb.disabled = left > 0; hb.textContent = left > 0 ? `📘 Read the card… ${left}s` : '💡 Hint';
       }
       $('clock').textContent = fmt(S.elapsed);
-      if (SET.realRound && !r.solved) renderPTimer();
+      if (Q[S.cur].goal && !r.solved) renderPTimer();
       if (S.elapsed >= LIMIT && !S.warned && timedSet()) { S.warned = true; $('limitBanner').style.display = 'block'; tone(523, 0.2); tone(659, 0.3, 0.2); }
       // time-management nudge: on the real test, a stuck problem should be skipped
       if (!r.solved && r.time === (TEST ? 150 : 180) && !nudged[S.cur]) {
