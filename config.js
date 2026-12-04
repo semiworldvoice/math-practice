@@ -7,4 +7,4 @@ window.SHEET_URL = 'https://script.google.com/macros/s/AKfycby8Iw4P_nkrZqOGK4ugg
 window.TUTOR_ENABLED = false;
 
 // Bump this number whenever you upload changed set files, so browsers fetch the new version.
-window.SITE_VERSION = '3';
+window.SITE_VERSION = '4';
