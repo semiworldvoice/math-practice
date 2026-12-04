@@ -337,7 +337,7 @@
   function startLesson() { S.started = true; show('lesson'); renderCard(); }
   function renderCard() {
     const cards = LCARDS(), k = S.lesson.card;
-    if (k >= cards.length) { renderRecap(); return; }
+    if (k >= cards.length) { finishLesson(); return; }   // no typing (parent, 2026-12-04): the last card leads straight to the problems
     const c = cards[k];
     $('cardNext').onclick = cardNext;
     $('lessonProg').textContent = c.warm ? `🧠 Warm-up ${k + 1} of ${WARM.length} · from yesterday's lesson`
@@ -348,16 +348,6 @@
     const st = S.lesson.checks[k] || (S.lesson.checks[k] = { wrong: [], ok: false });
     const saved = typedOf()[k];
     let box = '';
-    // 1) typed concept question, OPTIONAL (parent, 2026-12-03: forced typing produced copied or filler answers).
-    //    A real answer in his own words earns +5 XP; "👀 Show Coach's version" skips it (no bonus). Opens after the reading pause.
-    if (c.ask) {
-      const peek = (S.lesson.peek || {})[k];
-      box += `<div class="askbox"><b>✍️ Bonus (optional, +5 XP):</b> ${c.ask.q}
-        ${peek && !saved ? '' : `<textarea id="askText" rows="3" ${saved ? 'disabled' : ''}>${saved ? esc(saved.a) : ''}</textarea>`}
-        ${saved || peek ? `<div class="modelbox"><b>💡 Coach's version:</b> ${c.ask.model}
-            <div class="small">${saved ? 'Compare with yours. Did you get the main idea? If not, re-read the card. That\'s how it sticks! 🧠' : 'Say it back to yourself in your own words. That\'s how it sticks! 🧠'}</div></div>`
-          : `<div class="actions" style="margin-top:6px"><button class="btn primary" id="askSave" disabled>💾 Save (+5 XP)</button><button class="btn ghost" id="askPeek">👀 Show Coach's version</button><span class="small" id="askHint"></span></div>`}</div>`;
-    }
     // 2) the multiple-choice check is shown alongside the typed answer; both unlock after the reading pause and both are required
     if (c.check) {
       const ch = c.check;
@@ -365,6 +355,8 @@
         <div class="choices">${ch.c.map((t, i) => `<button class="choice ${st.wrong.includes(i) ? 'wrong' : ''} ${st.ok && i === ch.a ? 'right' : ''}" data-i="${i}" ${st.ok || st.wrong.includes(i) ? 'disabled' : ''}><b>(${LET[i]})</b>${t}</button>`).join('')}</div>
         <div class="feedback" id="cardFb">${st.ok ? '✅ ' + ch.why : st.wrong.length ? '🤔 Not quite. ' + (ch.hint || 'Re-read the card above, then try again.') : ''}</div></div>`;
     }
+    // 💡 Coach's one-sentence key idea (the old typed question's model answer) appears once the check is answered. Nothing is typed.
+    if (c.ask && (st.ok || !c.check)) box += `<div class="modelbox"><b>💡 Key idea:</b> <i>${c.ask.q}</i><br>${c.ask.model}</div>`;
     $('cardCheck').innerHTML = box;
     $('cardCheck').querySelectorAll('.choice').forEach(b => b.onclick = () => cardChoose(+b.dataset.i));
     if (c.ask && !saved && $('askText')) {
@@ -407,7 +399,7 @@
     $('cardNext').textContent = left > 0 ? `📖 Read first… ${left}s`
       : (needTyped && needCheck) ? '✍️ Save your answer and ✋ answer the check to continue'
       : needTyped ? '✍️ Type and save your answer to continue'
-      : needCheck ? '✋ Answer the check to continue' : (last ? '📝 Last step: explain it back →' : 'Next →');
+      : needCheck ? '✋ Answer the check to continue' : (last ? '🎓 Finish lesson → start the quest' : 'Next →');
   }
   // Bonus answers must be real (looksReal), not copied from the card, and use at least one idea word from the card or Coach's answer.
   const plainWords = h => String(h || '').replace(/<[^>]+>/g, ' ').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -1048,7 +1040,7 @@
     $('intro').innerHTML = (SET.intro || '') +
       (cards.length && !BONUS ? `<div class="lesson">${WARM.length ? `<b>🧠 First: ${WARM.length} warm-up questions from yesterday</b> (from memory, no peeking!)<br><br>` : ''}
         <b>📘 Today's lesson (${cards.length} cards):</b><ol>${cards.map(c => `<li>${c.title}</li>`).join('')}</ol>
-        <span class="small">🐢 <b>How each card works:</b> read it carefully (15 seconds), then answer the ✋ check. ✍️ Bonus: explain the idea in your own words for +5 XP per card, and +10 XP for explaining it back at the end. +30 XP for finishing the lesson.
+        <span class="small">🐢 <b>How each card works:</b> read it carefully (15 seconds), then answer the ✋ check and see the 💡 key idea. No typing! +30 XP for finishing the lesson.
         <br>📄 <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener"><b>Open the lecture notes (PDF)</b></a> on screen, or print them and fill them in as you go. (The 📄 button at the top opens them any time.)</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
       (GROUPS && !BONUS ? `<div class="lesson" style="border-left:5px solid #5a7bd8">🆕 <b>Two ways to do today's quest:</b><ul style="margin:6px 0 0">
