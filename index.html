@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math Quest</title>
-<link rel="stylesheet" href="style.css?v=20261206a">
+<link rel="stylesheet" href="style.css?v=20261206b">
 </head>
 <body>
 <div class="wrap">
@@ -21,11 +21,11 @@
   <p id="outbox" class="small" style="text-align:center"></p>
 </div>
 
-<script src="config.js?v=20261206a"></script>
-<script src="common.js?v=20261206a"></script>
-<script src="sets/catalog.js?v=20261206a"></script>
-<script src="skills.js?v=20261206a"></script>
-<script src="sets/realbank.js?v=20261206a"></script>
+<script src="config.js?v=20261206b"></script>
+<script src="common.js?v=20261206b"></script>
+<script src="sets/catalog.js?v=20261206b"></script>
+<script src="skills.js?v=20261206b"></script>
+<script src="sets/realbank.js?v=20261206b"></script>
 <script>
 (function () {
   const today = AMC.today();
@@ -99,7 +99,33 @@
   const extrasHTML = extras.length ? `<div class="card" style="border-left:5px solid #5a7bd8;padding:10px 16px;margin:10px 0">
       <b>📌 Extras (when you have time):</b> ${extras.length} earlier ${extras.length === 1 ? 'one isn\'t' : 'ones aren\'t'} finished yet. The lessons build the ideas the AMC problems use!
       <ul style="margin:6px 0 0;padding-left:20px">${extras.map(s => `<li><a href="play.html?set=${encodeURIComponent(s.id)}${lessonSkippedOf(s) ? '&lesson=1' : ''}">${s.title}</a>: ${lessonSkippedOf(s) ? 'finish the lesson' : AMC.load(s.id) ? 'finish the quest' : 'not started yet'}</li>`).join('')}</ul></div>` : '';
-  let html = mapHTML + AMC.habitHTML(P, null) + reviewHTML + extrasHTML + dated.map(card).join('');
+  // 📊 how he's doing (parent, 2026-12-06: "so he knows how he is doing"): real test scores, this week vs last week, real AMC level.
+  // Built only from this device's saved progress (nothing personal is stored on the site).
+  function progressHTML() {
+    const ago = d => Math.round((new Date(today + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5);
+    const isTest = id => CATALOG.some(c => c.id === id && c.test);
+    const tests = CATALOG.filter(c => c.test && c.date).sort((a, b) => a.date.localeCompare(b.date))
+      .map(c => ({ c, st: AMC.load(c.id) })).filter(x => x.st && x.st.finished && x.st.summary && x.st.summary.n);
+    const wk = [0, 0, 0, 0]; let nq = 0;   // right on 1st try and problems: this week, last week
+    Object.keys(P.completed || {}).forEach(id => {
+      const st = AMC.load(id); if (isTest(id) || !st || !st.summary || !st.summary.n) return;
+      const a = ago(P.completed[id]);
+      if (a <= 6) { wk[0] += st.summary.solo; wk[1] += st.summary.n; nq++; } else if (a <= 13) { wk[2] += st.summary.solo; wk[3] += st.summary.n; }
+    });
+    const pc = (a, b) => b ? Math.round(100 * a / b) : null, now = pc(wk[0], wk[1]), was = pc(wk[2], wk[3]);
+    const R = P.real || {}, lv = R.lvl || {}, unit = { NT: 'number theory', CP: 'counting & probability', GEO: 'geometry', AR: 'arithmetic', ALG: 'algebra' };
+    const levels = Object.keys(unit).map(u => { const v = Object.keys(lv).filter(s => s.indexOf(u + '.') === 0).map(s => lv[s]);
+      return v.length ? `${unit[u]}: about #${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}` : ''; }).filter(Boolean);
+    const solved = Object.values(R.seen || {}).filter(x => x.best === 'solo').length;
+    const lines = [];
+    if (tests.length) lines.push(`🎖️ <b>Real tests:</b> ${tests.map((x, i) => { const s = x.st.summary.solo, p = i ? tests[i - 1].st.summary.solo : null;
+      return `${(x.c.title.match(/\d{4}/) || [''])[0]}: <b>${s}/${x.st.summary.n}</b>${p !== null ? (s > p ? ` <b style="color:#2f8f6f">(+${s - p}) 📈</b>` : s === p ? ' (same)' : ` (${s - p})`) : ''}`; }).join(' → ')}`);
+    if (now !== null) lines.push(`📅 <b>This week:</b> ${nq} quest${nq === 1 ? '' : 's'} finished · <b>${now}%</b> right on the first try${was !== null ? ` (last week ${was}%)${now > was ? ' 📈 going up!' : ''}` : ''}`);
+    if (solved || levels.length) lines.push(`🏆 <b>Real AMC problems:</b> ${solved} solved alone${levels.length ? ` · the level you're ready for: ${levels.join(' · ')}` : ''} <span class="small">(the contest problem number; 25 is the hardest)</span>`);
+    return lines.length ? `<div class="card" style="border-left:5px solid #b07800;padding:10px 16px;margin:10px 0"><b>📊 How you're doing</b>
+      <ul style="margin:6px 0 0;padding-left:20px">${lines.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
+  }
+  let html = mapHTML + progressHTML() + AMC.habitHTML(P, null) + reviewHTML + extrasHTML + dated.map(card).join('');
   if (bonus.length) html += `<h3 style="margin:22px 4px 6px">🎁 Bonus challenges</h3>` + bonus.map(card).join('');
   // 🏆 real past AMC 8 problems, sorted by skill (open anytime; also offered after each finished quest)
   if (window.REAL_BANK && window.SKILLS) {
