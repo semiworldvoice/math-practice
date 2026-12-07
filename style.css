@@ -173,4 +173,4 @@ figure { margin:10px 0 0; }
 .testreport .trscore { font-size: 24px; margin: 2px 0 4px; }
 .testreport table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; }
 .testreport th, .testreport td { border-bottom: 1px solid #eadfc4; padding: 4px 6px; text-align: left; }
-.testreport ul { margin: 4px 0; padding-left: 20px; } .testreport li { margin: 3px 0; }
+.testreport ul { margin: 4px 0; padding-left: 20px; } .testreport li { margin: 3px 0; }.testreport .pdots { letter-spacing: 2px; line-height: 1.6; }
