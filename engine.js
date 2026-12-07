@@ -119,6 +119,9 @@
   function updateReal() {
     const R = P.real = Object.assign({ n: 0, seen: {}, lvl: {}, cur: null }, P.real || {}), today = AMC.today();
     const rank = { solo: 3, second: 2, hint: 2, shown: 1 };
+    const sk = [...new Set(Q.filter((p, i) => p.goal && S.q[i].seen).map(p => p.skill))];
+    const avgLvl = () => sk.length ? Math.round(10 * sk.reduce((a, s) => a + (R.lvl[s] || REAL_START), 0) / sk.length) / 10 : null;
+    const before = avgLvl();
     Q.forEach((p, i) => {
       if (!p.goal || !S.q[i].seen) return;                // only real bank problems he actually opened
       const st = status(i), old = R.seen[p.pr] || { tries: 0, best: '' };
@@ -127,6 +130,7 @@
       const d = st === 'solo' ? 0.8 : (st === 'second' || st === 'hint') ? 0.2 : -0.8;   // a perfect round of 5 ≈ +4 problem numbers
       R.lvl[p.skill] = Math.max(2, Math.min(25, (R.lvl[p.skill] || REAL_START) + d));
     });
+    if (before !== null) S.realLvl = { before, after: avgLvl() };   // for the report card: his real AMC level (≈ problem #) on today's skills
     const solos = Object.values(R.seen).filter(x => x.best === 'solo').length;
     if (solos >= 1) badge('real_deal');
     if (solos >= 10) badge('real10');
@@ -815,6 +819,7 @@
     }
     if (!TEST && Q.some(p => p.goal)) updateReal();
     recordHabit();
+    recordReport();
     if (S.replay) { AMC.saveProfile(P); return; }          // no completion bonus for replays
     P.setsDone = (P.setsDone || 0) + 1;
     P.completed = P.completed || {}; P.completed[SET.id] = today;
@@ -904,6 +909,7 @@
         : Q.map((q, i) => q.goal ? `${q.real.label}: ${LABEL[status(i)]}` : null).filter(Boolean).join('; '),
       ...lessonStats(),
       tips: TEST && graded() ? testReport().tips : [],
+      feedback: TEST ? (graded() ? testReport().tips : []) : practiceReport().notes.map(x => x.replace(/<[^>]+>/g, '')),
       questions: Q.map((q, i) => ({
         n: i + 1, topic: q.goal ? q.real.label : (SET.topics[q.t] || q.t), skill: q.skill || '',
         result: LABEL[status(i)] + (!TEST && S.q[i].solved && S.q[i].solvedAt > LIMIT ? ' (after time limit)' : ''),
@@ -970,6 +976,74 @@
       <h4>🧭 How to improve</h4><ul>${tips.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
     return { score, html, tips: tips.map(x => x.replace(/<[^>]+>/g, '')) };
   }
+  // 📊 report card after every daily quest, review quest and real round (parent, 2026-12-06: "write your statistics and feedback
+  // to him for his test and each day's practice so he knows how he is doing"). Group counts with a dot per problem, comparison with
+  // his last quest, real AMC level, lesson cards to re-read, and specific encouraging feedback. No clock times here (daily practice
+  // never talks about time; the 🎯 habits panel has the real-AMC pace). The plain-text notes go to the Sheet (payload feedback) and
+  // come back in the next morning's email. Each finished report adds a record to P.reports (new profile key).
+  function repStats() {
+    const idx = [...Array(Q.length).keys()], real = idx.filter(i => Q[i].goal), mine = idx.filter(i => !Q[i].goal);
+    const top = real.filter(independent).sort((a, b) => realInfo(Q[b].pr).d - realInfo(Q[a].pr).d)[0];
+    return { idx, real, mine, pct: mine.length ? Math.round(100 * mine.filter(independent).length / mine.length) : null,
+      realOk: real.filter(independent).length, top: top === undefined ? null : { label: Q[top].real.label, d: realInfo(Q[top].pr).d } };
+  }
+  function recordReport() {
+    if (TEST || S.replay) return;
+    const st = repStats();
+    P.reports = (P.reports || []).filter(x => x.uid !== S.uid).concat([{ day: AMC.today(), id: SET.id, uid: S.uid, real: !!SET.realRound,
+      pct: st.pct, n: st.mine.length, realOk: st.realOk, realN: st.real.length, top: st.top ? st.top.d : null }]).slice(-80);
+    AMC.saveProfile(P);
+  }
+  function practiceReport() {
+    const st = repStats(), { idx, real, mine } = st, ok = independent;
+    const dot = i => ({ solo: '🟢', second: '🟡', hint: '🟡', shown: '🔴', 'shown-open': '🔴' }[status(i)] || '⚪');
+    const learn = mine.filter(i => Q[i].teach), prac = mine.filter(i => !Q[i].teach);
+    const row = (name, is) => is.length ? `<tr><td>${name}</td><td><b>${is.filter(ok).length} / ${is.length}</b></td><td class="pdots">${is.map(dot).join('')}</td></tr>` : '';
+    // compare with his last finished quest of the same kind (P.reports; older quests: their saved summary)
+    const prevRep = (P.reports || []).filter(x => x.uid !== S.uid && x.id !== SET.id && !!x.real === !!SET.realRound && x.pct !== null && x.pct !== undefined).slice(-1)[0];
+    let prev = prevRep ? prevRep.pct : null;
+    if (prev === null && !SET.realRound) {
+      const me = (window.CATALOG || []).find(c => c.id === SET.id), d0 = me && me.date ? me.date : AMC.today();
+      const old = (window.CATALOG || []).filter(c => c.date && !c.test && c.id !== SET.id && c.date <= d0).sort((a, b) => b.date.localeCompare(a.date))
+        .map(c => AMC.load(c.id)).find(s => s && s.finished && s.summary && s.summary.n);
+      if (old) prev = Math.round(100 * old.summary.solo / old.summary.n);
+    }
+    // skills, and the lesson cards / teach boxes behind his misses
+    const skills = [...new Set(mine.map(i => Q[i].skill).filter(Boolean))].map(s => ({ s, name: (skillInfo(s) || { name: s }).name, is: mine.filter(i => Q[i].skill === s) }));
+    const reread = [...new Set(mine.filter(i => !ok(i) && S.q[i].seen).map(i => {
+      const c = Q[i].teach ? Q[i].teach : Q[i].card || (Q[i].ref !== undefined ? CARDS()[Q[i].ref] : null);
+      return c && c.title ? c.title.replace(/<[^>]+>/g, '').trim() : '';
+    }).filter(Boolean))].slice(0, 3);
+    const notes = [], pct = st.pct, quick = mine.concat(real).filter(i => S.q[i].firstOk === false && S.q[i].firstSec != null && S.q[i].firstSec < 20).length;
+    const shown = mine.filter(i => status(i).startsWith('shown')), unfinished = idx.filter(i => !S.q[i].solved && !status(i).startsWith('shown'));
+    if (pct !== null) notes.push(pct >= 85 ? `🌟 ${pct}% right on the first try. You really understand this topic!`
+      : pct >= 60 ? `💪 ${pct}% right on the first try. Good work: a few to polish.`
+      : `🧱 ${pct}% right on the first try. This topic is still new, which is normal. The ideas below will make it click.`);
+    if (pct !== null && prev !== null) notes.push(pct > prev ? `📈 Up from ${prev}% last time. Your practice is paying off!` : pct === prev ? `➡️ Same as last time (${prev}%).` : `Last time you had ${prev}%. New topics start harder, and that's OK.`);
+    if (real.length) {
+      notes.push(st.realOk === real.length ? `🏆 All ${real.length} real AMC problems solved alone. Amazing!` : `🏆 Real AMC problems: ${st.realOk} of ${real.length} solved alone on the first try.`);
+      if (st.top && st.top.d >= 15) notes.push(`🔥 You solved ${st.top.label} alone. That's the level of the harder middle part of the test!`);
+      else if (st.top && st.top.d >= 11) notes.push(`👍 Your hardest one solved alone: ${st.top.label}.`);
+      if (S.realLvl && S.realLvl.after > S.realLvl.before) notes.push(`📶 Your real AMC level on these topics went up: about #${S.realLvl.before} → #${S.realLvl.after}.`);
+    }
+    if (shown.length) notes.push(`📖 You needed the solution on ${shown.length === 1 ? 'one problem' : shown.length + ' problems'}. ${shown.length === 1 ? 'It comes' : 'They come'} back in your Review Quest in 2 days, so make sure the solution makes sense now.`);
+    if (reread.length) notes.push(`📘 Re-read before tomorrow: ${reread.map(t => `"${t}"`).join(', ')}.`);
+    if (quick) notes.push(`🐢 ${quick} quick guess${quick === 1 ? '' : 'es'} (a wrong pick in under 20 seconds). Read the problem twice, then pick.`);
+    else if (mine.length + real.length >= 5) notes.push('🎯 Zero quick guesses: you thought first every time!');
+    const ls = lessonStats();
+    if (ls.warmup) { const [a, b] = ls.warmup.split(' of ').map(Number); notes.push(a === b ? `🧠 You remembered all ${b} warm-up questions from yesterday!` : `🧠 Warm-up: you remembered ${a} of ${b} from yesterday.`); }
+    if (!SET.realRound && !SET.review && LCARDS().length && ls.lessonSkipped && !twoGroups() && pct !== null && pct < 70) notes.push('📘 Today\'s lesson would make these easier. Tap "Do today\'s lesson now" below (+30 XP).');
+    if (unfinished.length) notes.push(`⏭ ${unfinished.length} problem${unfinished.length === 1 ? '' : 's'} not finished yet. You can come back to them anytime.`);
+    const me = (window.CATALOG || []).find(c => c.id === SET.id);
+    const nxt = me && me.date ? (window.CATALOG || []).filter(c => c.date && c.date > me.date).sort((a, b) => a.date.localeCompare(b.date))[0] : null;
+    const html = `<div class="testreport"><h3>📊 Your report card</h3>
+      <table><tr><th>Group</th><th>Right on 1st try</th><th>Each problem</th></tr>${row('📘 Learn as you go', learn)}${row('✏️ Practice', prac)}${row('🏆 Real AMC', real)}</table>
+      <p class="small">🟢 alone, first try · 🟡 after a retry or hint · 🔴 needed the solution · ⚪ not finished</p>
+      ${skills.length > 1 ? `<table><tr><th>Skill</th><th>Right on 1st try</th></tr>${skills.map(x => `<tr><td>${x.name}</td><td><b>${x.is.filter(ok).length} / ${x.is.length}</b></td></tr>`).join('')}</table>` : ''}
+      <h4>💬 Coach's feedback</h4><ul>${notes.map(x => `<li>${x}</li>`).join('')}</ul>
+      ${nxt ? `<p>➡️ <b>Next up:</b> ${nxt.title}</p>` : ''}</div>`;
+    return { html, notes };
+  }
   function showResults() {
     const sm = summary();
     S.summary = { stars: sm.stars, max: sm.maxStars, solo: sm.solo, n: sm.n, xp: S.xpEarned }; save();
@@ -988,6 +1062,7 @@
       ${GROUPS && !BONUS && S.plan === 'one' ? `<p><a class="btn primary" href="play.html?set=${encodeURIComponent(SET.id)}&groups=1&bonus=1">🎯 Want more? Bonus: ${GB.length} "learn as you go" problems →</a></p>` : ''}
       ${twoGroups() ? `<p>💪 You finished <b>both groups: ${GB.length + GA.length} practice problems</b>${(S.realPicks || []).length ? ` and ${S.realPicks.length} real AMC problems` : ''}! That's a lot of practice.</p>` : ''}
       ${TEST && graded() ? testReport().html : ''}
+      ${!TEST ? practiceReport().html : ''}
       ${TEST ? '' : AMC.habitHTML(P, SET.id)}
       ${skillsHTML ? '<h3 style="margin-bottom:4px">Your skills</h3>' + skillsHTML : ''}
       <p class="small" style="margin-top:10px"><a href="map.html">🗺 See your full skill map</a></p>`;
