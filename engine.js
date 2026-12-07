@@ -39,7 +39,10 @@
   // ---------------------------------------------------------------- 🏆 Real AMC round: 5 real past AMC 8 problems on chosen skills
   // play.html?set=real&from=<set id> (skills of that quest) or ?set=real&skills=NT.primes,NT.divrules.
   // Picks adapt to his level per skill (P.real.lvl); problems he missed come back after 3 days (P.real.seen).
-  const REAL_N = 5;
+  const REAL_N = 5;                 // a separate real round
+  const REAL_DAILY = 8;             // real problems at the end of each daily quest (parent, 2026-12-06: "8 AMC problems… total 16"); set.realN overrides
+  const REAL_START = 10;            // starting level (≈ problem #) for a skill with no real-problem history: he scored 16/25 on the 2019 AMC 8
+  const REAL_STRETCH = 2;           // daily picks aim this many problem numbers above his level ("make the problems more challenging")
   const realInfo = pr => {
     const [y, n] = pr.split('-').map(Number), name = y < 1999 ? 'AJHSME' : 'AMC_8';
     const wiki = `https://artofproblemsolving.com/wiki/index.php/${y}_${name}_Problems`;
@@ -72,7 +75,7 @@
     const sameSkills = R.cur && R.cur.skills.join() === skills.join();
     const curSt = R.cur ? AMC.load(R.cur.id) : null;
     if (!(sameSkills && !(curSt && curSt.finished))) {
-      const picks = pickReal(B, skills, R, REAL_N, []);
+      const picks = pickReal(B, skills, R, REAL_N, [], 0);
       if (!picks.length) { fail('🎉 You have solved every real AMC problem we have on this topic! Pick another topic on the home page.'); return; }
       R.n++; R.cur = { id: 'real-' + R.n, skills, picks, from: fromTitle || '' };
       AMC.saveProfile(prof);
@@ -91,10 +94,10 @@
     init();
   }
   // up to 2 earlier misses that are due again, then fresh problems closest to his level (avoid = problems to leave out)
-  function pickReal(B, skills, R, n, avoid) {
+  function pickReal(B, skills, R, n, avoid, stretch) {
     const today = AMC.today(), skip = new Set(avoid || []);
     const pool = []; skills.forEach(s => (B.skills[s] || []).forEach(pr => { if (!skip.has(pr) && !pool.some(x => x.pr === pr)) pool.push({ pr, skill: s }); }));
-    const target = skills.reduce((a, s) => a + (R.lvl[s] || 5), 0) / skills.length;
+    const target = skills.reduce((a, s) => a + (R.lvl[s] || REAL_START), 0) / skills.length + (stretch || 0);
     const seen = pr => R.seen[pr];
     const retry = pool.filter(x => seen(x.pr) && seen(x.pr).best !== 'solo' && seen(x.pr).tries < 3 && AMC.addDays(seen(x.pr).day, 3) <= today)
       .sort((a, b) => seen(a.pr).day.localeCompare(seen(b.pr).day)).slice(0, 2);
@@ -122,7 +125,7 @@
       const best = (rank[st] || 0) > (rank[old.best] || 0) ? st : old.best;
       R.seen[p.pr] = { day: today, tries: old.tries + 1, best, last: st };
       const d = st === 'solo' ? 0.8 : (st === 'second' || st === 'hint') ? 0.2 : -0.8;   // a perfect round of 5 ≈ +4 problem numbers
-      R.lvl[p.skill] = Math.max(2, Math.min(25, (R.lvl[p.skill] || 5) + d));
+      R.lvl[p.skill] = Math.max(2, Math.min(25, (R.lvl[p.skill] || REAL_START) + d));
     });
     const solos = Object.values(R.seen).filter(x => x.best === 'solo').length;
     if (solos >= 1) badge('real_deal');
@@ -590,7 +593,7 @@
       const k = groups.findIndex(g => i >= g.from && i < g.from + g.len), g = groups[k];
       $('qnum').textContent = `Group ${k + 1} of ${groups.length} · ${g.name} · Question ${i - g.from + 1} of ${g.len}`;
       if (firstVisit && k > 0 && i === g.from && !msg) msg = i >= nB + nA
-        ? '🏆 Practice done! Now 5 real problems from past AMC 8 contests on today\'s skills. ⏱ A timer shows the trained AMC pace. Careful beats fast!'
+        ? `🏆 Practice done! Now ${nR} real problems from past AMC 8 contests on today's skills, some of them hard. ⏱ A timer shows the trained AMC pace. Careful beats fast!`
         : '🎉 Group 1 done! Group 2 uses the same ideas, now on your own (no lesson box). You\'ve got this! 💪';
     } else $('qnum').textContent = (BONUS ? '🎯 Bonus group · 📘 Learn as you go · ' : '') + `Question ${i + 1} of ${Q.length}`;
     const qh = questionHTML(p);
@@ -749,12 +752,13 @@
     if (S.plan === 'two') { Q = GB.concat(GA); S.q = GB.map(newQ).concat(S.q); }
     if (REALADD) {
       const R = realR(), open = R.cur && !((AMC.load(R.cur.id) || {}).finished) ? R.cur.picks.map(x => x.pr) : [];
-      S.realPicks = pickReal(window.REAL_BANK, realSkills(), R, REAL_N, open).map(x => ({ pr: x.pr, skill: x.skill }));
+      S.realPicks = pickReal(window.REAL_BANK, realSkills(), R, SET.realN || REAL_DAILY, open, REAL_STRETCH).map(x => ({ pr: x.pr, skill: x.skill }));
       const rq = S.realPicks.map(x => realQuestionFor(window.REAL_BANK, x, R));
       Q = Q.concat(rq); S.q = S.q.concat(rq.map(newQ));
     }
     save();
   }
+  const nRealPlan = () => SET.realN || REAL_DAILY;
   const realR = () => Object.assign({ n: 0, seen: {}, lvl: {}, cur: null }, (P || AMC.getProfile()).real || {});
   const realSkills = () => [...new Set(SET.questions.concat(SET.practice2 || []).map(q => q.skill).filter(s => s && window.REAL_BANK && (REAL_BANK.skills[s] || []).length))];
   const twoGroups = () => GROUPS && !BONUS && S.plan === 'two';
@@ -891,7 +895,7 @@
       finishedAt: new Date().toLocaleString('en-US'),
       headline: sm.headline, solo: sm.solo, timedSolo: sm.timedSolo, helped: sm.helped, shown: sm.shown,
       unfinished: sm.unfinished, guessed: sm.guessed, slow: sm.slow, quick: sm.quick, stars: sm.stars, maxStars: sm.maxStars,
-      realLevel: SET.realRound && P.real ? SET.skills.map(s => `${s} ${Math.round((P.real.lvl[s] || 5) * 10) / 10}`).join(', ') : '',
+      realLevel: SET.realRound && P.real ? SET.skills.map(s => `${s} ${Math.round((P.real.lvl[s] || REAL_START) * 10) / 10}`).join(', ') : '',
       totalMin: Math.round(S.elapsed / 6) / 10, amc10: sm.amc10, weakest: sm.weakest,
       topics: sm.topics.map(t => `${t.name}: ${t.solo}/${t.qs.length}`).join('; '),
       xpEarned: S.xpEarned, totalXP: P.xp, level: AMC.levelFor(P.xp), streak: P.streak,
@@ -899,9 +903,10 @@
       answers: TEST ? S.q.map(r => r.answer === null ? '-' : LET[r.answer]).join('')
         : Q.map((q, i) => q.goal ? `${q.real.label}: ${LABEL[status(i)]}` : null).filter(Boolean).join('; '),
       ...lessonStats(),
+      tips: TEST && graded() ? testReport().tips : [],
       questions: Q.map((q, i) => ({
         n: i + 1, topic: q.goal ? q.real.label : (SET.topics[q.t] || q.t), skill: q.skill || '',
-        result: LABEL[status(i)] + (S.q[i].solved && S.q[i].solvedAt > LIMIT ? ' (after time limit)' : ''),
+        result: LABEL[status(i)] + (!TEST && S.q[i].solved && S.q[i].solvedAt > LIMIT ? ' (after time limit)' : ''),
         wrong: S.q[i].wrong.map(k => LET[k]).join(' '),
         hints: Math.min(S.q[i].hints, 2) + (S.q[i].hints >= 3 ? ' + solution' : ''), sec: S.q[i].time,
         firstSec: S.q[i].firstSec == null ? '' : S.q[i].firstSec, hintSec: S.q[i].hintSec == null ? '' : S.q[i].hintSec,
@@ -927,6 +932,44 @@
     };
   }
 
+  // 📋 instant test report for real tests (parent, 2026-12-06: "instant feedback after the test on his answers and how he can improve").
+  // Score vs his previous real test, the three parts of the test, topics, time use, his misses (easiest first) and rule-based tips.
+  // Correct letters are not shown here, so he can still retry the misses for practice (review mode); solutions are on AoPS.
+  function testReport() {
+    const n = Q.length, idx = [...Array(n).keys()], ok = i => S.q[i].answer === Q[i].a, blank = i => S.q[i].answer === null;
+    const score = idx.filter(ok).length, mm = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const parts = [[0, 10, '#1–10 (warm-up part)'], [10, 20, '#11–20 (middle part)'], [20, n, `#21–${n} (hard part)`]].map(([a, b, name]) => {
+      const is = idx.slice(a, b); return { name, ok: is.filter(ok).length, n: is.length, sec: is.reduce((s, i) => s + S.q[i].time, 0) }; });
+    const prev = (window.CATALOG || []).filter(c => c.test && c.id !== SET.id && c.date && c.date <= (CATALOG.find(x => x.id === SET.id) || { date: '9' }).date)
+      .map(c => ({ c, st: AMC.load(c.id) })).filter(x => x.st && x.st.finished && x.st.summary).sort((a, b) => a.c.date.localeCompare(b.c.date));
+    const last = prev.length ? prev[prev.length - 1] : null, lastScore = last ? last.st.summary.solo : null;
+    const topics = summary().topics.map(x => ({ name: x.name, ok: x.solo, n: x.qs.length }));
+    const level = r => !r ? '' : r < 900 ? 'easy' : r < 1300 ? 'medium' : 'hard';
+    const misses = idx.filter(i => !ok(i)).sort((a, b) => (Q[a].rating || 400 + a * 60) - (Q[b].rating || 400 + b * 60));
+    const tips = [], nBlank = idx.filter(blank).length;
+    if (nBlank) tips.push(`⬜ You left ${nBlank} blank. There's no penalty for wrong answers, so in the last minute fill in EVERY empty answer: a guess has a 1-in-5 chance, a blank has none.`);
+    if (parts[0].sec > 12 * 60) tips.push(`⏱ #1–10 took ${mm(parts[0].sec)}. Aim for about 10 minutes, so you keep time for #21–25.`);
+    const long = idx.filter(i => S.q[i].time > 240);
+    if (long.length) tips.push(`🐌 Over 4 minutes on ${long.map(i => '#' + (i + 1)).join(', ')}. Use the 2-minute rule: no plan after 2 minutes → best guess, move on, come back at the end.`);
+    const easyMiss = misses.filter(i => !blank(i) && (Q[i].rating ? Q[i].rating < 1100 : i < 12));
+    if (easyMiss.length) tips.push(`🔍 ${easyMiss.map(i => '#' + (i + 1)).join(', ')} ${easyMiss.length === 1 ? 'was one' : 'were'} of the easier problems: the cheapest points to win back. Read the question twice (what exactly is asked?) and check your answer before moving on.`);
+    const weak = topics.filter(x => x.n >= 2 && x.ok / x.n < 0.67).sort((a, b) => a.ok / a.n - b.ok / b.n);
+    if (weak.length) tips.push(`🎯 Biggest gain: ${weak.map(x => `${x.name} (${x.ok}/${x.n})`).join(', ')}. Your quests and real AMC rounds will train these.`);
+    const strong = topics.filter(x => x.n >= 2 && x.ok === x.n);
+    if (!tips.length) tips.push('🌟 Clean test! Next step: the same accuracy, a little faster, so #21–25 get more time.');
+    const delta = lastScore === null ? null : score - lastScore;
+    const cheer = delta === null ? (score >= 20 ? '🌟 Outstanding!' : score >= 15 ? '💪 Strong result!' : '🚀 Great effort. Every test makes you sharper!')
+      : delta > 0 ? `📈 That's <b>+${delta}</b> from last time (${lastScore}/${n}). Your training is working!` : delta === 0 ? `Same as last time (${lastScore}/${n}). Let's find the points to win back 👇` : `Last time: ${lastScore}/${n}. Some tests are harder than others. Let's see what to fix 👇`;
+    const html = `<div class="testreport"><h3>📋 Your test report</h3>
+      <div class="trscore">Score: <b>${score} / ${n}</b></div><div>${cheer}</div>
+      <table><tr><th>Part</th><th>Right</th><th>Time used</th></tr>${parts.map(p => `<tr><td>${p.name}</td><td><b>${p.ok} / ${p.n}</b></td><td>${mm(p.sec)}</td></tr>`).join('')}</table>
+      <table><tr><th>Topic</th><th>Right</th></tr>${topics.map(x => `<tr><td>${x.name}</td><td><b>${x.ok} / ${x.n}</b>${x.ok === x.n ? ' ✅' : x.ok / x.n < 0.67 ? ' ⚠️' : ''}</td></tr>`).join('')}</table>
+      ${misses.length ? `<h4>❌ To fix (easiest first)</h4><ul>${misses.map(i => `<li><b>#${i + 1}</b> ${(skillInfo(Q[i].skill) || { name: SET.topics[Q[i].t] || '' }).name}${Q[i].rating ? ` · ${level(Q[i].rating)}` : ''} · ${blank(i) ? 'left blank' : `you picked (${LET[S.q[i].answer]})`} · ${mm(S.q[i].time)}${Q[i].real ? ` · <a href="${Q[i].real.sol}" target="_blank" rel="noopener">solution ↗</a>` : ''}</li>`).join('')}</ul>
+        <p class="small">Tip: tap "👀 Look back at the problems" to try each miss again for practice before reading its solution.</p>` : ''}
+      ${strong.length ? `<p>💪 Strong: ${strong.map(x => x.name).join(', ')}.</p>` : ''}
+      <h4>🧭 How to improve</h4><ul>${tips.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+    return { score, html, tips: tips.map(x => x.replace(/<[^>]+>/g, '')) };
+  }
   function showResults() {
     const sm = summary();
     S.summary = { stars: sm.stars, max: sm.maxStars, solo: sm.solo, n: sm.n, xp: S.xpEarned }; save();
@@ -944,6 +987,7 @@
       ${badgesHTML}
       ${GROUPS && !BONUS && S.plan === 'one' ? `<p><a class="btn primary" href="play.html?set=${encodeURIComponent(SET.id)}&groups=1&bonus=1">🎯 Want more? Bonus: ${GB.length} "learn as you go" problems →</a></p>` : ''}
       ${twoGroups() ? `<p>💪 You finished <b>both groups: ${GB.length + GA.length} practice problems</b>${(S.realPicks || []).length ? ` and ${S.realPicks.length} real AMC problems` : ''}! That's a lot of practice.</p>` : ''}
+      ${TEST && graded() ? testReport().html : ''}
       ${TEST ? '' : AMC.habitHTML(P, SET.id)}
       ${skillsHTML ? '<h3 style="margin-bottom:4px">Your skills</h3>' + skillsHTML : ''}
       <p class="small" style="margin-top:10px"><a href="map.html">🗺 See your full skill map</a></p>`;
@@ -980,7 +1024,7 @@
       const r = S.q[i], s = skillInfo(q.skill);
       let res = LABEL[status(i)];
       if (r.late) res += ' (practice, after finishing)';
-      else if (r.solved && r.solvedAt > LIMIT) res += ` (after ${SET.limitMin} min)`;
+      else if (!TEST && r.solved && r.solvedAt > LIMIT) res += ` (after ${SET.limitMin} min)`;
       const ans = TEST ? (r.answer === null ? '–' : LET[r.answer]) : (r.wrong.map(k => LET[k]).join(', ') || '–');
       qt += `<tr><td>${i + 1}</td><td>${s ? s.name : (SET.topics[q.t] || q.t)}</td><td>${res}</td><td>${ans}</td><td>${Math.min(r.hints, 2)}${r.hints >= 3 ? ' + solution' : ''}</td><td>${fmt(r.time)}</td>${SET.kind === 'amc10' ? `<td>${amcPoints(i)}</td>` : ''}</tr>`;
     });
@@ -1044,9 +1088,9 @@
         <br>📄 <a href="notes/${SET.id}.pdf" target="_blank" rel="noopener"><b>Open the lecture notes (PDF)</b></a> on screen, or print them and fill them in as you go. (The 📄 button at the top opens them any time.)</span></div>`
         : (SET.lesson ? `<div class="lesson">${SET.lesson}</div>` : '')) +
       (GROUPS && !BONUS ? `<div class="lesson" style="border-left:5px solid #5a7bd8">🆕 <b>Two ways to do today's quest:</b><ul style="margin:6px 0 0">
-        <li>📘 <b>Do the lesson</b> → then <b>${GA.length} problems</b>${REALADD ? ' + 🏆 5 real AMC problems' : ''}.</li>
-        <li>⚡ <b>Skip the lesson</b> → <b>${GB.length + GA.length} problems</b>${REALADD ? ' + 🏆 5 real AMC problems' : ''}: first ${GB.length} "learn as you go" problems (a short lesson box sits right on each one), then ${GA.length} on your own.</li></ul></div>`
-        : REALADD ? `<div class="lesson">🏆 <b>After the practice:</b> 5 real problems from past AMC 8 contests on today's skills, picked for your level.</div>` : '') +
+        <li>📘 <b>Do the lesson</b> → then <b>${GA.length} problems</b>${REALADD ? ` + 🏆 ${nRealPlan()} real AMC problems` : ''}.</li>
+        <li>⚡ <b>Skip the lesson</b> → <b>${GB.length + GA.length} problems</b>${REALADD ? ` + 🏆 ${nRealPlan()} real AMC problems` : ''}: first ${GB.length} "learn as you go" problems (a short lesson box sits right on each one), then ${GA.length} on your own.</li></ul></div>`
+        : REALADD ? `<div class="lesson">🏆 <b>After the practice:</b> ${nRealPlan()} real problems from past AMC 8 contests on today's skills, picked a bit above your level.</div>` : '') +
       (BONUS ? `<div class="lesson">🎯 <b>Bonus group:</b> ${GB.length} more problems, each with a short 📘 lesson box right on it. Extra practice = extra XP!</div>` : '') +
       (SET.boss ? `<div class="lesson">⚔️ <b>Boss battle!</b> Every problem you solve damages the ${SET.boss.icon || '🐉'} <b>${SET.boss.name}</b>. First-try solves hit hardest (💥 3), hints still hit (2), and learning from the solution hits for 1.</div>` : '');
     $('limitBanner').textContent = `⏰ ${SET.limitMin} minutes! ${SET.limitNote || 'That\'s the time for this set.'} ${TEST ? 'Finish your last answers and tap 🏁.' : 'Great effort. Keep going if you want.'}`;
@@ -1071,7 +1115,7 @@
     $('lessonSkip').onclick = () => { if (!S.lesson.done) S.lesson.skipped = true; S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; save(); if (S.finished) showResults(); else { show('quiz'); go(S.cur); } };
     $('jumpBtn').onclick = jumpToProblems;
     $('jumpBtn').style.display = (LCARDS().length && !TEST && !S.finished) ? '' : 'none';
-    if (GROUPS && !BONUS) $('jumpBtn').textContent = `⚡ Skip the lesson: ${GB.length + GA.length} problems${REALADD ? ' + 5 AMC' : ''} (the lesson is built into the first ${GB.length})`;
+    if (GROUPS && !BONUS) $('jumpBtn').textContent = `⚡ Skip the lesson: ${GB.length + GA.length} problems${REALADD ? ` + ${nRealPlan()} AMC` : ''} (the lesson is built into the first ${GB.length})`;
     if (LCARDS().length && !TEST && !S.started) $('goBtn').textContent = '📘 Start with the lesson →';
     $('lessonLaterBtn').onclick = () => { S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; startLesson(); };
     $('hintBtn').onclick = hint;
