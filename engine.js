@@ -1203,7 +1203,7 @@
       (GROUPS && !BONUS ? `<div class="lesson" style="border-left:5px solid #5a7bd8">🆕 <b>Two ways to do today's quest:</b><ul style="margin:6px 0 0">
         <li>📘 <b>Do the lesson</b> → then <b>${GA.length} problems</b>${REALADD ? ` + 🏆 ${nRealPlan()} real AMC problems` : ''}.</li>
         <li>⚡ <b>Skip the lesson</b> → <b>${GB.length + GA.length} problems</b>${REALADD ? ` + 🏆 ${nRealPlan()} real AMC problems` : ''}: first ${GB.length} "learn as you go" problems (a short lesson box sits right on each one), then ${GA.length} on your own.</li></ul></div>`
-        : REALADD ? `<div class="lesson">🏆 <b>After the practice:</b> ${nRealPlan()} real problems from past AMC 8 contests on today's skills, picked a bit above your level.</div>` : '') +
+        : REALADD ? `<div class="lesson">🏆 <b>After the practice:</b> ${nRealPlan()} real problems from past AMC 8 contests on today's skills, picked ${SET.realStretch === 0 ? 'at your level' : 'a bit above your level'}.</div>` : '') +
       (BONUS ? `<div class="lesson">🎯 <b>Bonus group:</b> ${GB.length} more problems, each with a short 📘 lesson box right on it. Extra practice = extra XP!</div>` : '') +
       (SET.boss ? `<div class="lesson">⚔️ <b>Boss battle!</b> Every problem you solve damages the ${SET.boss.icon || '🐉'} <b>${SET.boss.name}</b>. First-try solves hit hardest (💥 3), hints still hit (2), and learning from the solution hits for 1.</div>` : '');
     $('limitBanner').textContent = `⏰ ${SET.limitMin} minutes! ${SET.limitNote || 'That\'s the time for this set.'} ${TEST ? 'Finish your last answers and tap 🏁.' : 'Great effort. Keep going if you want.'}`;
