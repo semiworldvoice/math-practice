@@ -55,7 +55,7 @@ window.fr = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span
         });
         h += `<div class="card"><h2>📝 Explain it back</h2><p>Without looking, write the 2–3 most important ideas from today, as if you were teaching a friend:</p>
           <div class="notes"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div></div>`;
-        h += `<div class="key"><h2>🔑 Answer key for the checks</h2><ol>${cards.filter(c => c.check).map(c => `<li><b>(${L[c.check.a]}) ${c.check.c[c.check.a]}</b>: ${c.check.why}</li>`).join('')}</ol>
+        h += `<div class="key"><h2>🔑 Answer key for the checks</h2><ol>${cards.filter(c => c.check).map(c => `<li><b>(${L[c.check.a]}) ${c.check.c[c.check.a]}</b>: ${c.check.why}${(c.check.steps || []).length ? `<ol type="a" style="margin:3px 0 6px">${c.check.steps.map(s => `<li>${s}</li>`).join('')}</ol>` : ''}</li>`).join('')}</ol>
           ${cards.some(c => c.ask) ? `<h2>💡 Coach's versions of the "explain it" answers</h2><p class="sub">Write yours first, then compare. Your words can be different; what matters is the main idea.</p><ol>${cards.filter(c => c.ask).map(c => `<li><b>${c.ask.q}</b><br>${c.ask.model}</li>`).join('')}</ol>` : ''}
           <p class="sub">Then go to the website and beat today's ${set.questions.length} problems. Each problem shows which idea above it uses. 💪</p></div>`;
       } else {
