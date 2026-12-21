@@ -357,15 +357,23 @@
     let box = '';
     // 2) the multiple-choice check is shown alongside the typed answer; both unlock after the reading pause and both are required
     if (c.check) {
-      const ch = c.check;
+      const ch = c.check, steps = ch.steps || [];
+      // checks with steps (parent, 2026-12-21: "more explanation on how to solve that specific question, a hint and a step-by-step
+      // solution"): 💡 Hint and 🪜 Step by step buttons; two misses open the hint by itself. Older checks keep the hint-after-a-miss text.
+      const showHint = !st.ok && ch.hint && steps.length && (st.hint || st.wrong.length >= 2), nSt = Math.min(steps.length, st.steps || 0);
       box += `<div class="checkbox"><b>✋ Your turn:</b> ${ch.q}
         <div class="choices">${ch.c.map((t, i) => `<button class="choice ${st.wrong.includes(i) ? 'wrong' : ''} ${st.ok && i === ch.a ? 'right' : ''}" data-i="${i}" ${st.ok || st.wrong.includes(i) ? 'disabled' : ''}><b>(${LET[i]})</b>${t}</button>`).join('')}</div>
-        <div class="feedback" id="cardFb">${st.ok ? '✅ ' + ch.why : st.wrong.length ? '🤔 Not quite. ' + (ch.hint || 'Re-read the card above, then try again.') : ''}</div></div>`;
+        <div class="feedback" id="cardFb">${st.ok ? '✅ ' + ch.why : st.wrong.length ? '🤔 Not quite. ' + (steps.length ? (st.wrong.length >= 2 ? 'Read the hint below, then try again.' : 'Try again, or tap 💡 Hint.') : (ch.hint || 'Re-read the card above, then try again.')) : ''}</div>
+        ${steps.length && nSt < steps.length ? `<div class="actions" style="margin-top:6px">${!st.ok && ch.hint && !showHint ? '<button class="btn ghost" id="ckHint">💡 Hint</button>' : ''}<button class="btn ghost" id="ckStep">${st.ok ? '🪜 See the full solution' : nSt ? '🪜 Next step ▸' : '🪜 Show me step by step'}</button></div>` : ''}
+        ${showHint ? `<div class="hintbox"><b>💡 Hint:</b> ${ch.hint}</div>` : ''}
+        ${nSt ? `<div class="solbox"><b>🪜 Step by step:</b><ol class="steps">${steps.slice(0, nSt).map(x => `<li>${x}</li>`).join('')}</ol>${!st.ok && nSt >= steps.length ? '<div class="small">👆 Now you know how: tap the right answer above.</div>' : ''}</div>` : ''}</div>`;
     }
     // 💡 Coach's one-sentence key idea (the old typed question's model answer) appears once the check is answered. Nothing is typed.
     if (c.ask && (st.ok || !c.check)) box += `<div class="modelbox"><b>💡 Key idea:</b> <i>${c.ask.q}</i><br>${c.ask.model}</div>`;
     $('cardCheck').innerHTML = box;
     $('cardCheck').querySelectorAll('.choice').forEach(b => b.onclick = () => cardChoose(+b.dataset.i));
+    if ($('ckHint')) $('ckHint').onclick = () => { st.hint = true; st.help = true; renderCard(); };
+    if ($('ckStep')) $('ckStep').onclick = () => { const n = (c.check.steps || []).length; st.steps = st.ok ? n : Math.min(n, (st.steps || 0) + 1); if (!st.ok) st.help = true; renderCard(); };
     if (c.ask && !saved && $('askText')) {
       const ta = $('askText');
       ta.onkeydown = e => e.stopPropagation();
@@ -378,7 +386,7 @@
       $('askPeek').onclick = () => { (S.lesson.peek = S.lesson.peek || {})[k] = true; renderCard(); };
     }
     $('cardBack').style.visibility = k === 0 ? 'hidden' : 'visible';
-    $('lessonSkip').style.display = '';
+    $('lessonSkip').style.display = INTER() ? 'none' : '';   // interleaved lessons: no skipping (the practice lives inside the lesson)
     updateNextBtn();
     clearInterval(cardTick); cardTick = setInterval(updateNextBtn, 1000);
     renderHUD(); save();
@@ -403,10 +411,12 @@
     document.querySelectorAll('#cardCheck .checkbox .choice').forEach(b => { const i = +b.dataset.i; b.disabled = left > 0 || st.ok || (st.wrong || []).includes(i); });
     $('cardNext').disabled = left > 0 || needTyped || needCheck;
     const last = k === LCARDS().length - 1;
+    const practiceNext = INTER() && !S.lesson.done && lpIdx(k - WARM.length).some(i => !S.q[i].solved);
     $('cardNext').textContent = left > 0 ? `📖 Read first… ${left}s`
       : (needTyped && needCheck) ? '✍️ Save your answer and ✋ answer the check to continue'
       : needTyped ? '✍️ Type and save your answer to continue'
-      : needCheck ? '✋ Answer the check to continue' : (last ? '🎓 Finish lesson → start the quest' : 'Next →');
+      : needCheck ? '✋ Answer the check to continue' : practiceNext ? '✏️ Practice what you just learned →'
+      : (last ? (INTER() ? '🎓 Finish the lesson → harder problems' : '🎓 Finish lesson → start the quest') : 'Next →');
   }
   // Bonus answers must be real (looksReal), not copied from the card, and use at least one idea word from the card or Coach's answer.
   const plainWords = h => String(h || '').replace(/<[^>]+>/g, ' ').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -438,7 +448,7 @@
     const ta = $('askText'), draft = ta && !ta.disabled ? ta.value : null;   // keep his unsaved typing when the card re-renders
     if (i === ch.a) {
       st.ok = true; tone(660, .12); tone(880, .2, .1); confetti(8);
-      if (!S.replay) gainXP(st.wrong.length ? 2 : 5, LCARDS()[k].warm ? '· warm-up' : '· check');
+      if (!S.replay) gainXP(st.wrong.length || st.help ? 2 : 5, LCARDS()[k].warm ? '· warm-up' : '· check');
     } else { st.wrong.push(i); tone(392, .15); }
     renderCard();
     if (draft !== null && $('askText') && !$('askText').disabled) { $('askText').value = draft; $('askText').oninput(); }
@@ -447,7 +457,24 @@
     if (cardLeft() > 0) return;
     // jump mode: after the warm-up questions, go straight to the problems
     if (S.lesson.jump && !S.lesson.done && S.lesson.card + 1 >= WARM.length) { S.lesson.jump = false; S.lesson.card = WARM.length; save(); show('quiz'); go(S.cur); return; }
+    // 📘 interleaved lessons (parent, 2026-12-21: "after each lesson card have the practice right after that card"): this card's
+    // practice problems (questions with lp = card index) come next; next()/skip() bring him back to the following card.
+    const kc = S.lesson.card - WARM.length;
+    if (INTER() && !S.lesson.done && kc >= 0) {
+      const open = lpIdx(kc).filter(i => !S.q[i].solved);
+      if (open.length) { S.lesson.lp = kc; save(); show('quiz'); go(open[0]); return; }
+    }
     S.lesson.card++; renderCard();
+  }
+  const INTER = () => !!(SET && SET.interleave) && !TEST && !BONUS && !SET.realRound && !SET.review;
+  const lpIdx = k => Q.map((p, i) => p.lp === k ? i : -1).filter(i => i >= 0);
+  // after a card's practice problem: the next practice problem of that card, or back to the lesson at the next card
+  function backToLesson() {
+    const p = Q[S.cur];
+    if (!INTER() || S.lesson.done || S.finished || p.lp === undefined) return false;
+    const rest = lpIdx(p.lp).filter(i => i > S.cur && !S.q[i].solved);
+    if (rest.length) { go(rest[0]); return true; }
+    S.lesson.lp = null; S.lesson.card = WARM.length + p.lp + 1; save(); msg = ''; show('lesson'); renderCard(); return true;
   }
   // '⚡ Skip the lesson': still does yesterday's warm-up (our memory measure), then the problems. The lesson stays available.
   function jumpToProblems() {
@@ -497,7 +524,8 @@
       AMC.queue(pl);
     }
     save();
-    if (S.finished) showResults(); else { show('quiz'); go(S.cur); }
+    const after = INTER() ? Q.findIndex((p, i) => p.lp === undefined && !S.q[i].solved) : -1;   // interleaved: on to the harder problems
+    if (S.finished) showResults(); else { show('quiz'); go(after >= 0 ? after : S.cur); }
   }
   // Warm-up: 3 check questions from yesterday's lesson (set.warmupFrom), answered from memory, no reading timer.
   function loadWarmup(then) {
@@ -550,7 +578,10 @@
     $('hudCombo').textContent = S && S.combo >= 2 && !TEST ? `Combo ×${S.combo}` : '';
   }
   function renderDots() {
+    // interleaved lesson in progress: only this card's practice problems (the rest open after the lesson)
+    const inLesson = INTER() && !S.lesson.done && !S.finished, cur = Q[S.cur];
     $('dots').innerHTML = Q.map((_, i) => {
+      if (inLesson && !(cur.lp !== undefined && Q[i].lp === cur.lp)) return '';
       const st = status(i).replace('-open', '');
       return `<div class="dot ${st} ${i === S.cur ? 'cur' : ''}" data-i="${i}" title="Question ${i + 1}">${i + 1}</div>`;
     }).join('');
@@ -588,15 +619,20 @@
     const i = S.cur, p = Q[i], r = S.q[i];
     const firstVisit = !r.seen;
     r.seen = true;
-    const nB = twoGroups() ? GB.length : 0, nR = (S.realPicks || []).length, nA = Q.length - nB - nR;
+    const nB = twoGroups() ? GB.length : 0, nR = (S.realPicks || []).length, nL = INTER() ? Q.filter(x => x.lp !== undefined).length : 0, nA = Q.length - nB - nR - nL;
     const groups = [];
     if (nB) groups.push({ name: '📘 Learn as you go', from: 0, len: nB });
-    groups.push({ name: nB ? '💪 On your own' : '✏️ Practice', from: nB, len: nA });
-    if (nR) groups.push({ name: '🏆 Real AMC problems', from: nB + nA, len: nR });
-    if (groups.length > 1) {
+    groups.push({ name: nL ? '💪 Harder practice' : nB ? '💪 On your own' : '✏️ Practice', from: nB + nL, len: nA });
+    if (nR) groups.push({ name: '🏆 Real AMC problems', from: nB + nL + nA, len: nR });
+    if (nL && p.lp !== undefined) {           // 📘 practice inside the lesson, right after its card
+      const b = lpIdx(p.lp), ct = (CARDS()[p.lp] || { title: '' }).title.replace(/<[^>]+>/g, '');
+      $('qnum').textContent = `📘 Lesson card ${p.lp + 1} of ${CARDS().length} · Practice ${b.indexOf(i) + 1} of ${b.length}`;
+      if (firstVisit && i === b[0] && !msg && !S.lesson.done) msg = `✏️ Practice time! Use the idea from "${ct}". Stuck? Tap 💡 Hint, or 📘 Lesson to look at the card again. After each problem, read the step-by-step explanation.`;
+    } else if (groups.length > 1) {
       const k = groups.findIndex(g => i >= g.from && i < g.from + g.len), g = groups[k];
       $('qnum').textContent = `Group ${k + 1} of ${groups.length} · ${g.name} · Question ${i - g.from + 1} of ${g.len}`;
-      if (firstVisit && k > 0 && i === g.from && !msg) msg = i >= nB + nA
+      if (firstVisit && k === 0 && nL && i === g.from && !msg) msg = `🎓 Lesson done, great work! Now ${nA} harder problems. Each one has hints and a full step-by-step explanation: read it after every problem, even when you got it right.`;
+      if (firstVisit && k > 0 && i === g.from && !msg) msg = i >= nB + nL + nA
         ? `🏆 Practice done! Now ${nR} real problems from past AMC 8 contests on today's skills, some of them hard. ⏱ A timer shows the trained AMC pace. Careful beats fast!`
         : '🎉 Group 1 done! Group 2 uses the same ideas, now on your own (no lesson box). You\'ve got this! 💪';
     } else $('qnum').textContent = (BONUS ? '🎯 Bonus group · 📘 Learn as you go · ' : '') + `Question ${i + 1} of ${Q.length}`;
@@ -756,7 +792,7 @@
     if (S.plan === 'two') { Q = GB.concat(GA); S.q = GB.map(newQ).concat(S.q); }
     if (REALADD) {
       const R = realR(), open = R.cur && !((AMC.load(R.cur.id) || {}).finished) ? R.cur.picks.map(x => x.pr) : [];
-      S.realPicks = pickReal(window.REAL_BANK, realSkills(), R, SET.realN || REAL_DAILY, open, REAL_STRETCH).map(x => ({ pr: x.pr, skill: x.skill }));
+      S.realPicks = pickReal(window.REAL_BANK, realSkills(), R, SET.realN || REAL_DAILY, open, SET.realStretch !== undefined ? SET.realStretch : REAL_STRETCH).map(x => ({ pr: x.pr, skill: x.skill }));
       const rq = S.realPicks.map(x => realQuestionFor(window.REAL_BANK, x, R));
       Q = Q.concat(rq); S.q = S.q.concat(rq.map(newQ));
     }
@@ -768,12 +804,14 @@
   const twoGroups = () => GROUPS && !BONUS && S.plan === 'two';
   function next() {
     if (TEST && !S.finished) { go((S.cur + 1) % Q.length); return; }
+    if (backToLesson()) return;
     const j = nextOpen(S.cur);
     if (j === -1) { finish(true); return; }
     if (S.cur + 1 < Q.length && !S.q[S.cur + 1].solved) go(S.cur + 1); else go(j);
   }
   function skip() {
     if (TEST && !S.finished) { next(); return; }
+    if (backToLesson()) return;
     const j = nextOpen(S.cur);
     if (j !== -1 && j !== S.cur) go(j);
     else { msg = '🙂 This is the last puzzle left! Try a hint, you\'ve got this.'; render(); }
@@ -922,7 +960,7 @@
 
   // Lesson evidence for the parent / experiment: time spent, warm-up retention, check accuracy, the written recap.
   function lessonStats() {
-    const L = S.lesson || {}, all = LCARDS(), ft = k => { const c = (L.checks || {})[k]; return c && c.ok && c.wrong.length === 0; };
+    const L = S.lesson || {}, all = LCARDS(), ft = k => { const c = (L.checks || {})[k]; return c && c.ok && c.wrong.length === 0 && !c.help; };
     const warmIdx = all.map((c, k) => c.warm ? k : -1).filter(k => k >= 0);
     const todayIdx = all.map((c, k) => !c.warm && c.check ? k : -1).filter(k => k >= 0);
     const plain = h => String(h || '').replace(/<[^>]+>/g, '').trim();
@@ -997,7 +1035,7 @@
   function practiceReport() {
     const st = repStats(), { idx, real, mine } = st, ok = independent;
     const dot = i => ({ solo: '🟢', second: '🟡', hint: '🟡', shown: '🔴', 'shown-open': '🔴' }[status(i)] || '⚪');
-    const learn = mine.filter(i => Q[i].teach), prac = mine.filter(i => !Q[i].teach);
+    const learn = mine.filter(i => Q[i].teach || Q[i].lp !== undefined), prac = mine.filter(i => !Q[i].teach && Q[i].lp === undefined);
     const row = (name, is) => is.length ? `<tr><td>${name}</td><td><b>${is.filter(ok).length} / ${is.length}</b></td><td class="pdots">${is.map(dot).join('')}</td></tr>` : '';
     // compare with his last finished quest of the same kind (P.reports; older quests: their saved summary)
     const prevRep = (P.reports || []).filter(x => x.uid !== S.uid && x.id !== SET.id && !!x.real === !!SET.realRound && x.pct !== null && x.pct !== undefined).slice(-1)[0];
@@ -1037,7 +1075,7 @@
     const me = (window.CATALOG || []).find(c => c.id === SET.id);
     const nxt = me && me.date ? (window.CATALOG || []).filter(c => c.date && c.date > me.date).sort((a, b) => a.date.localeCompare(b.date))[0] : null;
     const html = `<div class="testreport"><h3>📊 Your report card</h3>
-      <table><tr><th>Group</th><th>Right on 1st try</th><th>Each problem</th></tr>${row('📘 Learn as you go', learn)}${row('✏️ Practice', prac)}${row('🏆 Real AMC', real)}</table>
+      <table><tr><th>Group</th><th>Right on 1st try</th><th>Each problem</th></tr>${row(INTER() ? '📘 Lesson practice' : '📘 Learn as you go', learn)}${row(INTER() ? '💪 Harder practice' : '✏️ Practice', prac)}${row('🏆 Real AMC', real)}</table>
       <p class="small">🟢 alone, first try · 🟡 after a retry or hint · 🔴 needed the solution · ⚪ not finished</p>
       ${skills.length > 1 ? `<table><tr><th>Skill</th><th>Right on 1st try</th></tr>${skills.map(x => `<tr><td>${x.name}</td><td><b>${x.is.filter(ok).length} / ${x.is.length}</b></td></tr>`).join('')}</table>` : ''}
       <h4>💬 Coach's feedback</h4><ul>${notes.map(x => `<li>${x}</li>`).join('')}</ul>
@@ -1182,6 +1220,7 @@
     };
     $('resumeBtn').onclick = () => {
       if (S.finished) showResults();
+      else if (INTER() && !S.lesson.done && S.lesson.lp != null && Q[S.cur] && Q[S.cur].lp !== undefined) { show('quiz'); go(S.cur); }   // in a card's practice
       else if (LCARDS().length && !S.lesson.done && !S.lesson.skipped && !TEST) startLesson();   // skipped: back to the problems
       else { show('quiz'); go(S.cur); }
     };
@@ -1189,7 +1228,7 @@
     $('cardBack').onclick = () => { if (S.lesson.card > 0) { S.lesson.card--; renderCard(); } };
     $('lessonSkip').onclick = () => { if (!S.lesson.done) S.lesson.skipped = true; S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; save(); if (S.finished) showResults(); else { show('quiz'); go(S.cur); } };
     $('jumpBtn').onclick = jumpToProblems;
-    $('jumpBtn').style.display = (LCARDS().length && !TEST && !S.finished) ? '' : 'none';
+    $('jumpBtn').style.display = (LCARDS().length && !TEST && !S.finished && !INTER()) ? '' : 'none';   // interleaved lessons: no lesson-or-practice choice
     if (GROUPS && !BONUS) $('jumpBtn').textContent = `⚡ Skip the lesson: ${GB.length + GA.length} problems${REALADD ? ` + ${nRealPlan()} AMC` : ''} (the lesson is built into the first ${GB.length})`;
     if (LCARDS().length && !TEST && !S.started) $('goBtn').textContent = '📘 Start with the lesson →';
     $('lessonLaterBtn').onclick = () => { S.lesson.jump = false; if (S.lesson.card < WARM.length) S.lesson.card = WARM.length; startLesson(); };
