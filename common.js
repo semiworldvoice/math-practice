@@ -7,7 +7,9 @@ window.AMC = {
 
   today() { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); },
   addDays(iso, n) { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1, d + n), p = k => String(k).padStart(2, '0'); return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()); },
-  reviewDue(p) { const t = this.today(); return (p.review || []).filter(r => r.due <= t); },
+  // spaced review only brings back problems from quests still on the list (parent, 2026-12-21: the old Unit 2 quests were removed)
+  reviewAll(p) { const C = window.CATALOG; return (p.review || []).filter(r => !C || C.some(c => c.id === r.set)); },
+  reviewDue(p) { const t = this.today(); return this.reviewAll(p).filter(r => r.due <= t); },
   // trained AMC 8 pace (seconds) for a problem of difficulty d ≈ its problem number: 10 × 60 + 10 × 100 + 5 × 150 s ≈ 39 of the 40 minutes
   paceGoal(d) { return d <= 10 ? 60 : d <= 20 ? 100 : 150; },
   // 🎯 the habit panel he sees (results page: curId = this round; home page: curId = null). Data: profile.habits (engine.js recordHabit).
