@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math Quest</title>
-<link rel="stylesheet" href="style.css?v=20261221a">
+<link rel="stylesheet" href="style.css?v=20261221b">
 </head>
 <body>
 <div class="wrap">
@@ -14,18 +14,18 @@
     <div id="profile"></div>
     <div class="actions"><a class="btn ghost" href="map.html">🗺 My skill map &amp; badges</a>
       <a class="btn ghost" href="coach.html">🦉 Stuck? How to ask Coach Owl</a>
-      <a class="btn ghost" href="#library">📚 Library</a>
+      <a class="btn ghost" href="#done">✅ Finished quests</a>
       <a class="btn ghost" href="#real">🏆 Real AMC problems</a></div>
   </div>
   <div id="list"></div>
   <p id="outbox" class="small" style="text-align:center"></p>
 </div>
 
-<script src="config.js?v=20261221a"></script>
-<script src="common.js?v=20261221a"></script>
-<script src="sets/catalog.js?v=20261221a"></script>
-<script src="skills.js?v=20261221a"></script>
-<script src="sets/realbank.js?v=20261221a"></script>
+<script src="config.js?v=20261221b"></script>
+<script src="common.js?v=20261221b"></script>
+<script src="sets/catalog.js?v=20261221b"></script>
+<script src="skills.js?v=20261221b"></script>
+<script src="sets/realbank.js?v=20261221b"></script>
 <script>
 (function () {
   const today = AMC.today();
@@ -47,58 +47,49 @@
     </div>
     ${P.lastDay === today ? '<p class="small">✅ Today\'s streak is safe. Nice!</p>' : streakAlive && P.streak ? '<p class="small">⚠️ Finish a quest today to keep your streak alive!</p>' : ''}`;
 
-  // quest list in plan order. Every lesson is open (explore ahead anytime); only real tests (test: true) wait for their day.
-  const items = CATALOG.slice().sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
-  const dated = items.filter(x => x.date), bonus = items.filter(x => !x.date);
-  // same rule as the daily email: the plan never waits. Today's planned quest is the main one; unfinished quests and skipped
-  // lessons from earlier days are "📌 extras" until done. A day with nothing planned is a catch-up day (the oldest extra).
-  const lessonSkippedOf = s => { const st = AMC.load(s.id); return !!(st && st.finished && st.lesson && st.lesson.skipped && !st.lesson.done && st.plan !== 'two'); };   // two groups done = the lesson's ideas were practiced
-  const unfinished = s => { const st = AMC.load(s.id); return !(st && st.finished) || lessonSkippedOf(s); };
-  const testToday = dated.find(s => s.date === today && s.test);
-  const behindList = dated.filter(s => !s.test && s.date < today && unfinished(s));
-  const current = testToday || dated.find(s => !s.test && s.date === today) || behindList[0];
-  const currentId = current ? current.id : null;
-  const extras = behindList.filter(s => s.id !== currentId);
-  const isLocked = s => !!(s.test && s.date && s.date > today && !unlockAll);
-  const notesLink = s => s.date ? `<div class="set-links"><a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 Lecture notes (PDF)</a></div>` : '';
-  function card(s) {
+  // Layout (parent, 2026-12-21: "the index mixed things he has finished and not finished and made it very confusing"):
+  // ⭐ today's quest → 📌 still to finish (only if any) → 🔜 coming up → 🔁 review → 📊 how you're doing → ✅ finished → 🏆 real problems.
+  // A quest is "finished" when its problems are finished (a skipped lesson no longer reopens it).
+  const items = CATALOG.filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date));
+  const isDone = s => { const st = AMC.load(s.id); return !!(st && st.finished); };
+  const isLocked = s => !!(s.test && s.date > today && !unlockAll);
+  const href = s => `play.html?set=${encodeURIComponent(s.id)}`;
+  const pdf = s => `<a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 Lecture notes (PDF)</a>`;
+  const todays = items.filter(s => s.date === today), upcoming = items.filter(s => s.date > today);
+  const behind = items.filter(s => s.date < today && !s.test && !isDone(s));
+  // the main quest: today's; on a day with nothing planned, the oldest unfinished one, or else the next planned one
+  const main = todays.find(s => !isDone(s)) || todays[0] || behind[0] || upcoming[0] || null;
+  const badgeOf = s => {
     const st = AMC.load(s.id);
-    const locked = isLocked(s);
-    const isToday = s.id === currentId, future = s.date && s.date > today;
-    let badge;
-    if (locked) badge = `<span class="badge">🔒 Real test: opens ${pretty(s.date)}</span>`;
-    else if (st && st.finished) badge = `<span class="badge done">✅ Done${st.summary ? ' · ⭐ ' + st.summary.stars : ''}</span>`;
-    else if (st && st.started) badge = `<span class="badge prog">▶ Continue</span>`;
-    else if (future) badge = `<span class="badge">🧭 Explore early →</span>`;
-    else badge = `<span class="badge go">Start →</span>`;
-    const isExtra = extras.some(x => x.id === s.id);
-    const when = s.date ? (isToday ? (s.date === today ? '⭐ Today' : lessonSkippedOf(s) ? '📘 Catch-up day: finish the lesson you skipped' : '📘 Catch-up day: finish this one')
-      : isExtra ? '📌 Extra · ' + pretty(s.date) : (future ? 'Planned for ' : '') + pretty(s.date)) : 'Bonus · anytime';
-    if (isToday && lessonSkippedOf(s)) badge = `<span class="badge go">📘 Do the lesson →</span>`;
-    else if (lessonSkippedOf(s)) badge = `<span class="badge prog">📘 Lesson still to do</span>`;
-    const href = lessonSkippedOf(s) ? `play.html?set=${encodeURIComponent(s.id)}&lesson=1` : `play.html?set=${encodeURIComponent(s.id)}`;
-    return `<div class="set-wrap"><a class="set-item ${locked ? 'locked' : ''} ${isToday ? 'today' : ''}" ${locked ? '' : `href="${href}"`}>
-      <div><div class="set-date">${when}</div><div class="set-title">${s.title}</div><div class="small">${s.info || ''}</div></div>${badge}</a>${notesLink(s)}</div>`;
-  }
-  // quest map: the road of daily quests, oldest → newest
-  const road = dated.slice().reverse();
-  let mapHTML = '<div class="card"><h2 style="margin-bottom:0">🗺 Quest Road</h2><div class="qmap">';
-  road.forEach((s, i) => {
-    const st = AMC.load(s.id), done = st && st.finished && !lessonSkippedOf(s), locked = isLocked(s), isToday = s.id === currentId;
-    const icon = done ? '✅' : (Array.from(s.title)[0] || '⭐');
-    const [y, m, d] = s.date.split('-').map(Number), lbl = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
-    if (i) mapHTML += `<div class="qline ${done ? 'done' : ''}"></div>`;
-    mapHTML += `<a class="qnode ${done ? 'done' : ''} ${locked ? 'locked' : ''} ${isToday ? 'today' : ''}" ${locked ? '' : `href="play.html?set=${encodeURIComponent(s.id)}"`} title="${s.title.replace(/"/g, '&quot;')}"><div class="dotq">${locked ? '🔒' : icon}</div><div class="ql">${isToday ? (s.date === today ? 'TODAY' : 'NEXT') : lbl}</div></a>`;
-  });
-  mapHTML += '</div></div>';
-  const due = AMC.reviewDue(P).length, waiting = (P.review || []).length;
-  const reviewHTML = due ? `<a class="set-item today" href="play.html?set=review" style="border-color:#6a3fd8">
+    if (isLocked(s)) return `<span class="badge">🔒 Opens ${pretty(s.date)}</span>`;
+    if (isDone(s)) return `<span class="badge done">✅ Done</span>`;
+    if (st && st.started) return `<span class="badge prog">▶ Continue</span>`;
+    return `<span class="badge go">Start →</span>`;
+  };
+  const row = (s, label) => `<div class="set-wrap"><a class="set-item ${isLocked(s) ? 'locked' : ''}" ${isLocked(s) ? '' : `href="${href(s)}"`}>
+      <div><div class="set-date">${label}</div><div class="set-title">${s.title}</div><div class="small">${s.info || ''}</div></div>${badgeOf(s)}</a></div>`;
+
+  let html = `<div class="card"><h2 style="margin:0 0 8px">⭐ Today's quest</h2>`;
+  if (main) {
+    const label = main.date === today ? '⭐ Today' : main.date < today ? `📌 Not finished yet · planned ${pretty(main.date)}` : `🔜 Next up · ${pretty(main.date)}`;
+    html += `<div class="set-wrap"><a class="set-item today ${isLocked(main) ? 'locked' : ''}" ${isLocked(main) ? '' : `href="${href(main)}"`}>
+      <div><div class="set-date">${label}</div><div class="set-title">${main.title}</div><div class="small">${main.info || ''}</div>
+      ${main.focus ? `<div class="small" style="margin-top:4px">🎯 ${main.focus}</div>` : ''}</div>${badgeOf(main)}</a><div class="set-links">${pdf(main)}</div></div>`;
+    if (isDone(main) && main.date === today) html += `<p class="small">🎉 Today's quest is done! ${upcoming.length ? `Next up: <b>${upcoming[0].title}</b> (${pretty(upcoming[0].date)}).` : 'Great work.'}</p>`;
+  } else html += `<p>No quest is planned for today. Try some real AMC problems below, or open a finished quest to review. 🏆</p>`;
+  html += `</div>`;
+  const stillToDo = behind.filter(s => !main || s.id !== main.id);
+  if (stillToDo.length) html += `<div class="card"><h2 style="margin:0 0 8px">📌 Still to finish</h2>${stillToDo.map(s => row(s, `Planned ${pretty(s.date)}`)).join('')}</div>`;
+  const next = upcoming.filter(s => !main || s.id !== main.id);
+  if (next.length) html += `<div class="card"><h2 style="margin:0 0 8px">🔜 Coming up</h2>${next.map(s => row(s, `Planned for ${pretty(s.date)}`)).join('')}</div>`;
+
+  // 🔁 spaced review (only problems from quests on this list)
+  const due = AMC.reviewDue(P).length, waiting = AMC.reviewAll(P).length;
+  if (due) html += `<a class="set-item today" href="play.html?set=review" style="border-color:#6a3fd8">
       <div><div class="set-date" style="color:#6a3fd8">🔁 Spaced review · due today</div><div class="set-title">🔁 Review Quest: ${Math.min(due, 8)} problem${due === 1 ? '' : 's'} to re-beat</div>
-      <div class="small">Problems you missed a few days ago. Beat them on the first try to clear them!</div></div><span class="badge go" style="background:#6a3fd8">Review →</span></a>`
-    : (waiting ? `<p class="small" style="margin:4px 8px">🔁 ${waiting} missed problem${waiting === 1 ? '' : 's'} scheduled for review in the next few days.</p>` : '');
-  const extrasHTML = extras.length ? `<div class="card" style="border-left:5px solid #5a7bd8;padding:10px 16px;margin:10px 0">
-      <b>📌 Extras (when you have time):</b> ${extras.length} earlier ${extras.length === 1 ? 'one isn\'t' : 'ones aren\'t'} finished yet. The lessons build the ideas the AMC problems use!
-      <ul style="margin:6px 0 0;padding-left:20px">${extras.map(s => `<li><a href="play.html?set=${encodeURIComponent(s.id)}${lessonSkippedOf(s) ? '&lesson=1' : ''}">${s.title}</a>: ${lessonSkippedOf(s) ? 'finish the lesson' : AMC.load(s.id) ? 'finish the quest' : 'not started yet'}</li>`).join('')}</ul></div>` : '';
+      <div class="small">Problems you missed a few days ago. Beat them on the first try to clear them!</div></div><span class="badge go" style="background:#6a3fd8">Review →</span></a>`;
+  else if (waiting) html += `<p class="small" style="margin:4px 8px">🔁 ${waiting} missed problem${waiting === 1 ? '' : 's'} scheduled for review in the next few days.</p>`;
+
   // 📊 how he's doing (parent, 2026-12-06: "so he knows how he is doing"): real test scores, this week vs last week, real AMC level.
   // Built only from this device's saved progress (nothing personal is stored on the site).
   function progressHTML() {
@@ -125,8 +116,17 @@
     return lines.length ? `<div class="card" style="border-left:5px solid #b07800;padding:10px 16px;margin:10px 0"><b>📊 How you're doing</b>
       <ul style="margin:6px 0 0;padding-left:20px">${lines.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
   }
-  let html = mapHTML + progressHTML() + AMC.habitHTML(P, null) + reviewHTML + extrasHTML + dated.map(card).join('');
-  if (bonus.length) html += `<h3 style="margin:22px 4px 6px">🎁 Bonus challenges</h3>` + bonus.map(card).join('');
+  html += progressHTML() + AMC.habitHTML(P, null);
+
+  // ✅ finished quests, newest first, with the result and the lecture notes
+  const finished = items.filter(s => isDone(s) && (!main || s.id !== main.id)).reverse();
+  const resultOf = s => { const sm = (AMC.load(s.id) || {}).summary; return !sm ? '' : s.test ? `<b>${sm.solo}/${sm.n}</b> correct` : `⭐ ${sm.stars} · ${sm.solo}/${sm.n} first try`; };
+  html += `<div class="card" id="done"><h2>✅ Finished (${finished.length})</h2>
+    <p class="small">Tap one to look at it again or review a lesson. Replays are just for practice.</p>
+    ${finished.length ? `<table>${finished.map(s => `<tr><td class="small" style="white-space:nowrap">${pretty(s.date)}</td>
+      <td><a href="${href(s)}">${s.title}</a></td><td class="small">${resultOf(s)}</td>
+      <td class="small"><a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 PDF</a></td></tr>`).join('')}</table>` : '<p class="small">Nothing yet. Your first finished quest shows up here!</p>'}</div>`;
+
   // 🏆 real past AMC 8 problems, sorted by skill (open anytime; also offered after each finished quest)
   if (window.REAL_BANK && window.SKILLS) {
     const seen = (P.real && P.real.seen) || {};
@@ -139,19 +139,12 @@
           <td><a class="btn ghost" style="padding:4px 12px" href="play.html?set=real&skills=${encodeURIComponent(c)}">Try ${list.length - tried >= 5 ? 5 : 'more'} →</a></td></tr>`;
       }).join('');
     }).join('');
-    html += `<div class="card" id="real"><h2>🏆 Real AMC problems by topic</h2>
-      <p class="small">Real problems from past AMC 8 contests, sorted by skill. Each round picks 5 at <b>your</b> level: solve them and the next round gets harder. A new round opens after every quest you finish, too.</p>
+    html += `<div class="card" id="real"><h2>🏆 Extra practice: real AMC problems by topic</h2>
+      <p class="small">Real problems from past AMC 8 contests, sorted by skill. Each round picks 5 at <b>your</b> level: solve them and the next round gets harder.</p>
       <table>${groups}</table></div>`;
   }
-  // library: every lesson's lecture notes in one place
-  html += `<div class="card" id="library"><h2>📚 Library: all lecture notes</h2>
-    <p class="small">Every lesson's notes as a PDF. Open one on screen or print it, whenever you're curious. Exploring ahead is encouraged! 🧭</p>
-    <table><tr><th>Planned</th><th>Lesson</th><th>Notes</th></tr>${dated.map(s => `<tr><td>${pretty(s.date)}</td>
-      <td>${isLocked(s) ? s.title : `<a href="play.html?set=${encodeURIComponent(s.id)}">${s.title}</a>`}${s.focus ? `<div class="small">${s.focus}</div>` : ''}</td>
-      <td><a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 PDF</a></td></tr>`).join('')}</table></div>`;
   document.getElementById('list').innerHTML = html;
   if (unlockAll) document.getElementById('greeting').textContent = '👀 Parent preview: everything is unlocked, including the real tests.';
-  else document.getElementById('greeting').innerHTML = 'Today\'s quest is highlighted. <b>Every lesson is open</b>, so explore ahead whenever you\'re curious! 💪';
 
   const box = AMC.getBox().length;
   if (box) {
