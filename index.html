@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math Quest</title>
-<link rel="stylesheet" href="style.css?v=20261221b">
+<link rel="stylesheet" href="style.css?v=20261221c">
 </head>
 <body>
 <div class="wrap">
@@ -14,6 +14,7 @@
     <div id="profile"></div>
     <div class="actions"><a class="btn ghost" href="map.html">🗺 My skill map &amp; badges</a>
       <a class="btn ghost" href="coach.html">🦉 Stuck? How to ask Coach Owl</a>
+      <a class="btn ghost" href="#plan">🗓 The plan</a>
       <a class="btn ghost" href="#done">✅ Finished quests</a>
       <a class="btn ghost" href="#real">🏆 Real AMC problems</a></div>
   </div>
@@ -21,11 +22,12 @@
   <p id="outbox" class="small" style="text-align:center"></p>
 </div>
 
-<script src="config.js?v=20261221b"></script>
-<script src="common.js?v=20261221b"></script>
-<script src="sets/catalog.js?v=20261221b"></script>
-<script src="skills.js?v=20261221b"></script>
-<script src="sets/realbank.js?v=20261221b"></script>
+<script src="config.js?v=20261221c"></script>
+<script src="common.js?v=20261221c"></script>
+<script src="sets/catalog.js?v=20261221c"></script>
+<script src="sets/roadmap.js?v=20261221c"></script>
+<script src="skills.js?v=20261221c"></script>
+<script src="sets/realbank.js?v=20261221c"></script>
 <script>
 (function () {
   const today = AMC.today();
@@ -80,8 +82,27 @@
   html += `</div>`;
   const stillToDo = behind.filter(s => !main || s.id !== main.id);
   if (stillToDo.length) html += `<div class="card"><h2 style="margin:0 0 8px">📌 Still to finish</h2>${stillToDo.map(s => row(s, `Planned ${pretty(s.date)}`)).join('')}</div>`;
-  const next = upcoming.filter(s => !main || s.id !== main.id);
-  if (next.length) html += `<div class="card"><h2 style="margin:0 0 8px">🔜 Coming up</h2>${next.map(s => row(s, `Planned for ${pretty(s.date)}`)).join('')}</div>`;
+  // 🗓 the whole plan to the AMC 8 (roadmap.js): ready days link to their quest; the rest say "being prepared" (built a few days ahead)
+  const RM = window.ROADMAP || [], inRM = new Set();
+  const rmRow = it => {
+    const s = it.id ? CATALOG.find(c => c.id === it.id) : null; if (s) inRM.add(s.id);
+    const status = s && isDone(s) ? '<span class="badge done">✅ Done</span>'
+      : it.day === today && it.kind !== 'rest' ? (s ? '<span class="badge go">⭐ Today</span>' : '<span class="badge">⭐ Today</span>')
+      : s && isLocked(s) ? `<span class="badge">🔒 Ready · opens ${pretty(s.date)}</span>`
+      : s ? '<span class="badge go">📘 Ready</span>'
+      : it.kind === 'rest' ? '<span class="badge">😴 Rest</span>' : it.kind === 'contest' ? '<span class="badge done">🏆 Contest</span>' : '<span class="badge">🛠 Being prepared</span>';
+    const icon = { lesson: '📘', test: '🎖️', review: '🔁', rest: '🌙', contest: '🏆' }[it.kind] || '•';
+    const name = s && !isLocked(s) ? `<a href="${href(s)}">${it.name}</a>` : it.name;
+    return `<tr${it.day === today ? ' style="background:#fff7e0"' : ''}><td class="small" style="white-space:nowrap">${pretty(it.day)}</td><td>${icon} ${name}</td><td style="text-align:right">${status}</td></tr>`;
+  };
+  const rmUnits = RM.map(u => ({ unit: u.unit, items: u.items.filter(it => it.day >= today) })).filter(u => u.items.length);
+  if (rmUnits.length) {
+    html += `<div class="card" id="plan"><h2 style="margin:0 0 4px">🗓 The plan to the AMC 8</h2>
+      <p class="small">Every day from here to the contest. <b>📘 Ready</b> = you can open it now. <b>🛠 Being prepared</b> = your coach builds it a few days ahead, so it can use what you learned.</p>
+      ${rmUnits.map(u => `<h3 style="margin:12px 0 4px">${u.unit}</h3><table>${u.items.map(rmRow).join('')}</table>`).join('')}</div>`;
+  }
+  const next = upcoming.filter(s => (!main || s.id !== main.id) && !inRM.has(s.id));   // anything planned that isn't on the roadmap
+  if (next.length) html += `<div class="card"><h2 style="margin:0 0 8px">🔜 Also coming up</h2>${next.map(s => row(s, `Planned for ${pretty(s.date)}`)).join('')}</div>`;
 
   // 🔁 spaced review (only problems from quests on this list)
   const due = AMC.reviewDue(P).length, waiting = AMC.reviewAll(P).length;
