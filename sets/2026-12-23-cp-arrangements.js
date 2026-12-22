@@ -327,6 +327,17 @@ const ASKS = [
  { q: 'How do you count arrangements of letters that repeat?', model: 'Arrange as if all different (n!), then divide by (copies)! for each repeated letter: 2 copies ÷ 2, 3 copies ÷ 6.' }
 ];
 lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+// ⚡ One-line summary at the top of each card (parent, 2026-12-21: "the explanation is too long; add one sentence or the equation at the top, and how to change it for different questions"). Added only; nothing above was changed.
+const QUICK = [
+ { rule: `Arranging = filling spots in order: multiply the choices for each spot.`, vary: [`Gold and silver medals for 6 runners → 6 × 5`, `A pen and a pencil to 2 of 4 kids → 4 × 3`, `Order doesn't matter (a team) → that's choosing (Day 4)`] },
+ { rule: `n different things in a row: n! = n × (n − 1) × … × 1.`, vary: [`Shortcut: n! = n × (n − 1)!, so 4! = 4 × 3! = 4 × 6`, `7 books on a shelf → 7!`, `Someone stays in a fixed spot → arrange only the others`] },
+ { rule: `Fill k spots from n things: n × (n − 1) × … (stop after k numbers).`, vary: [`1st and 2nd place of 10 runners → 10 × 9`, `Captain, goalie and coach from 6 → 6 × 5 × 4`, `2-letter codes with different letters from A–F → 6 × 5`] },
+ { rule: `Place the one with a rule first, then arrange everyone else.`, vary: [`Max at an end (4 kids) → 2 × 3!`, `Odd numbers → choose the last digit first`, `Numbers above a limit → choose the first digit first`] },
+ { rule: `Together → glue into one block: (number of blocks)! × (orders inside the block).`, vary: [`2 friends together in a row of 5 → 4! × 2!`, `3 red books together among 6 books → 4! × 3!`, `Two groups each together → 2! × (each group's inside orders)`] },
+ { rule: `NOT together = all arrangements − together arrangements.`, vary: [`7 people, two must be apart → 7! − 6! × 2`, `With a fixed spot too → fix it first, then all − together`, `Check: together + apart = all`] },
+ { rule: `Repeated letters: (total)! ÷ (repeats)! for each repeated letter.`, vary: [`SEES (two S's, two E's) → 4! ÷ (2! × 2!) = 6`, `LEVEL (two L's, two E's) → 5! ÷ (2! × 2!) = 30`, `Three of one letter → divide by 3! = 6`] }
+];
+lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
   id: '2026-12-23-cp-arrangements', kind: 'practice', warmupFrom: '2026-12-22-cp-counting', limitMin: 40, color: '#7a4fd8',
