@@ -326,6 +326,17 @@ const ASKS = [
  { q: 'Why is the number of grid paths a choosing number?', model: 'Each path is a word of R\'s and U\'s. Choosing which steps are U decides the whole path, so paths = choose the U spots from all the steps.' }
 ];
 lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+// ⚡ One-line summary at the top of each card (parent, 2026-12-21: "the explanation is too long; add one sentence or the equation at the top, and how to change it for different questions"). Added only; nothing above was changed.
+const QUICK = [
+ { rule: `Ranking (order matters) → multiply; team (order doesn't) → multiply, then divide out the orders.`, vary: [`Captain + co-captain from 6 → 6 × 5 = 30`, `Two co-leaders (same job) from 6 → 6 × 5 ÷ 2 = 15`, `Test: does swapping two people make a new answer? Yes → order matters`] },
+ { rule: `Choose 2 from n: n × (n − 1) ÷ 2.`, vary: [`Pairs from 7 → 7 × 6 ÷ 2 = 21`, `Pairs from 9 → 9 × 8 ÷ 2 = 36`, `1st and 2nd place (a ranking) → don't divide: n × (n − 1)`] },
+ { rule: `C(n, k) = (n × (n − 1) × … k numbers) ÷ (k × … × 1).`, vary: [`3 of 5 → 5 × 4 × 3 ÷ (3 × 2 × 1) = 10`, `4 of 9 → 9 × 8 × 7 × 6 ÷ (4 × 3 × 2 × 1) = 126`, `Choosing k = leaving out n − k: C(n, k) = C(n, n − k)`] },
+ { rule: `Handshakes, games or lines between n things = choose 2: n × (n − 1) ÷ 2.`, vary: [`10 people shake hands → 45`, `5 teams, each plays each once → 10 games`, `Diagonals of an n-sided shape → choose 2, minus the n sides`] },
+ { rule: `Two groups: choose from each group, then multiply.`, vary: [`2 of 5 boys and 1 of 3 girls → 10 × 3`, `1 of 4 drinks and 2 of 6 snacks → 4 × 15`, `Someone must be on it → put them in, then choose the rest`] },
+ { rule: `At least one = all groups − groups with none.`, vary: [`2 from 5 boys + 3 girls, at least 1 girl → C(8, 2) − C(5, 2) = 28 − 10`, `At least one math book → all − (no math books)`, `"At least 2" → all − (none) − (exactly 1)`] },
+ { rule: `Grid paths with R steps right and U steps up = C(R + U, U).`, vary: [`5 right, 2 up → C(7, 2) = 21`, `3 right, 1 up → C(4, 1) = 4`, `Must pass a corner → (paths to it) × (paths from it)`] }
+];
+lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
   id: '2026-12-24-cp-choosing', kind: 'practice', warmupFrom: '2026-12-23-cp-arrangements', limitMin: 40, color: '#7a4fd8',
