@@ -315,6 +315,17 @@ const ASKS = [
  { q: 'How do you find a probability for a random point?', model: 'Divide the area you want by the whole area (or length by length). Compare areas, not side lengths.' }
 ];
 lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+// ⚡ One-line summary at the top of each card (parent, 2026-12-21: "the explanation is too long; add one sentence or the equation at the top, and how to change it for different questions"). Added only; nothing above was changed.
+const QUICK = [
+ { rule: `P = (outcomes you want) ÷ (all outcomes), when every outcome is equally likely.`, vary: [`Marbles: (marbles of that color) ÷ (all marbles)`, `One die: (faces that work) ÷ 6`, `NOT something: 1 − P(it)`] },
+ { rule: `Two dice: P = (cells you want) ÷ 36.`, vary: [`"Sum is 4" → count the cells that say 4: (1,3), (2,2), (3,1) → 3/36`, `"Both even" → 3 × 3 = 9 cells → 9/36`, `Three dice → all outcomes = 6 × 6 × 6 = 216`] },
+ { rule: `n coins make 2ⁿ patterns; "exactly k heads" = C(n, k) of them.`, vary: [`2 coins → 4 patterns, 3 coins → 8, 4 coins → 16, 5 coins → 32`, `Exactly 3 heads with 3 coins → only HHH → 1/8`, `More coins → don't list them all; count with C(n, k)`] },
+ { rule: `P(at least one) = 1 − P(none).`, vary: [`3 coins, at least one head → 1 − 1/8 (only TTT has none)`, `2 dice, at least one 3 → 1 − 25/36 (no 3: 5 × 5 cells)`, `Spinner several times, red at least once → 1 − (not red) × (not red) × …`] },
+ { rule: `P(A and B) = P(A) × P(B), when one can't change the other.`, vary: [`Coin and die: P(heads and 6) = 1/2 × 1/6`, `The same thing 3 times in a row → multiply 3 times: (1/2)³`, `"OR" (this one or that one, never both) → add instead`] },
+ { rule: `Without putting back, each pick uses what's LEFT: 3/5 × 2/4, not 3/5 × 3/5.`, vary: [`Both red from 5 red + 3 blue → 5/8 × 4/7`, `Both blue from 5 red + 3 blue → 3/8 × 2/7`, `Put back → the fraction stays the same: 5/8 × 5/8`] },
+ { rule: `P = (area you want) ÷ (whole area); on a line, (length you want) ÷ (whole length).`, vary: [`Square target → side × side for both squares, then divide`, `Point on a segment → good length ÷ whole length`, `Two random numbers x and y → draw a square and shade the part that works`] }
+];
+lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
   id: '2026-12-11-probability', kind: 'practice', warmupFrom: '2026-12-09-choosing', limitMin: 40, color: '#7a4fd8',
