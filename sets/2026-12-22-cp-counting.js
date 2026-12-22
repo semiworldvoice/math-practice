@@ -329,6 +329,16 @@ const ASKS = [
  { q: 'How many whole numbers are there from m to n?', model: 'n − m + 1. Subtracting counts the gaps, and there is one more number than gaps. For multiples, write the first and last as k × something and count the somethings.' }
 ];
 lessonCards.forEach((c, i) => { if (ASKS[i]) c.ask = ASKS[i]; });
+// ⚡ One-line summary at the top of each card (parent, 2026-12-21: "the explanation is too long; add one sentence or the equation at the top, and how to change it for different questions"). Added only; nothing above was changed.
+const QUICK = [
+ { rule: `To count ways, make an organized list: fix the first choice, then go through the rest in order.`, vary: [`Coins for 30¢ → start with the most dimes, then one fewer each row`, `2-digit numbers with digit sum 5 → tens digit 1, then 2, then 3, …`, `Too many to list → use the rules on the next cards`] },
+ { rule: `Choose one thing AND another → multiply: ways = a × b × c.`, vary: [`3 shirts AND 2 pants AND 2 hats → 3 × 2 × 2`, `Each light on or off → one 2 for each light: 2 × 2 × …`, `Each topping in or out → 2 choices per topping`] },
+ { rule: `Pick just ONE thing from this group OR that group → add: a + b.`, vary: [`6 apples or 2 pears → 6 + 2`, `Something in both groups → subtract it once: a + b − both`, `Multiples of 2 OR 5 up to 10 → 5 + 2 − 1 = 6`] },
+ { rule: `Work in steps: add inside a step (OR), then multiply the steps (AND).`, vary: [`A color AND (a picture OR a word) → colors × (pictures + words)`, `Main (sandwich OR salad) AND a drink → (a + b) × c`, `"Or skip it" → add 1 for the empty choice`] },
+ { rule: `Fill the spot with the most rules first, then the others.`, vary: [`3-digit numbers → the first digit can't be 0: 9 choices`, `Even numbers → choose the last digit first`, `Multiples of 5 → the last digit is 0 or 5`] },
+ { rule: `Whole numbers from m to n: n − m + 1 of them.`, vary: [`Pages 15 to 40 → 40 − 15 + 1 = 26`, `Multiples of 6 up to 100 → 100 ÷ 6 = 16 (round down)`, `Multiples of 3 from 20 to 50 → first 21, last 48 → (48 − 21) ÷ 3 + 1 = 10`] }
+];
+lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
   id: '2026-12-22-cp-counting', kind: 'practice', warmupFrom: '2026-12-11-probability', limitMin: 40, color: '#7a4fd8',
