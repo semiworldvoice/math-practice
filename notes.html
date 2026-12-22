@@ -47,7 +47,7 @@ window.fr = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span
           <b>How to use these notes:</b> read one idea at a time (on screen or here), write the key point in <i>My notes</i> in your own words, and try each ✋ check <b>before</b> looking at the answer key on the last page.</div>`;
         if (prev && prev.lessonCards) h += `<div class="focus" style="border-color:#4c86e0;background:#f1f6ff"><b>🧠 Warm-up first:</b> today's quest starts with questions from yesterday (<b>${prev.titleText}</b>). Quickly remind yourself: ${prev.lessonCards.map(c => c.title.replace(/^\d+\.\s*/, '')).join(' · ')}.</div>`;
         cards.forEach((c, i) => {
-          h += `<div class="card"><h2>${c.title}</h2>${c.html}
+          h += `<div class="card"><h2>${c.title}</h2>${c.quick ? `<div style="background:#eaf7ef;border-left:5px solid #2f8f6f;border-radius:8px;padding:8px 12px;margin:0 0 10px"><b>⚡ In one line:</b> ${c.quick.rule}${(c.quick.vary || []).length ? `<div style="margin-top:4px"><b>🔁 Change it for other questions:</b><ul style="margin:2px 0 0">${c.quick.vary.map(v => `<li>${v}</li>`).join('')}</ul></div>` : ''}</div>` : ''}${c.html}
             ${c.ask ? `<div class="notes"><b>✍️ Explain it in your own words:</b> ${c.ask.q}<div class="line"></div><div class="line"></div><div class="line"></div></div>`
                     : `<div class="notes"><b>✍️ My notes (in my own words):</b><div class="line"></div><div class="line"></div></div>`}`;
           if (c.check) h += `<div class="check"><b>✋ Check ${i + 1}:</b> ${c.check.q}<div class="opts">${c.check.c.map((t, k) => `<span>(${L[k]}) ${t}</span>`).join('')}</div>My answer: ______</div>`;
