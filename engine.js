@@ -340,6 +340,8 @@
     if (new Set(w).size < w.length * 0.5) return false;
     return w.filter(x => COMMON.has(x)).length >= 2;
   }
+  // ⚡ one-line summary at the top of a card (parent, 2026-12-21: "one sentence or the equation at the top, and how to change it for different questions")
+  const quickBox = c => c && c.quick ? `<div class="quickbox"><div><b>⚡ In one line:</b> ${c.quick.rule}</div>${(c.quick.vary || []).length ? `<div class="qvary"><b>🔁 Change it for other questions:</b><ul>${c.quick.vary.map(v => `<li>${v}</li>`).join('')}</ul></div>` : ''}</div>` : '';
   let cardTick = null;
   function startLesson() { S.started = true; show('lesson'); renderCard(); }
   function renderCard() {
@@ -351,7 +353,7 @@
       : `📘 Lesson · card ${k + 1 - WARM.length} of ${CARDS().length}`;
     $('lessonBar').style.width = Math.round(100 * (k + 1) / (cards.length + 1)) + '%';
     $('cardTitle').innerHTML = c.title;
-    $('cardBody').innerHTML = c.html;
+    $('cardBody').innerHTML = quickBox(c) + c.html;
     const st = S.lesson.checks[k] || (S.lesson.checks[k] = { wrong: [], ok: false });
     const saved = typedOf()[k];
     let box = '';
@@ -658,7 +660,7 @@
     let help = '';
     const learning = !TEST || S.finished;
     if (learning) {
-      if (lockC) help += `<div class="solbox"><b>📘 Read this lesson card first (20 seconds), then the 💡 hint opens:</b><h3 style="margin:8px 0 2px">${lockC.title}</h3><div class="lecture">${lockC.html}</div></div>`;
+      if (lockC) help += `<div class="solbox"><b>📘 Read this lesson card first (20 seconds), then the 💡 hint opens:</b><h3 style="margin:8px 0 2px">${lockC.title}</h3><div class="lecture">${quickBox(lockC)}${lockC.html}</div></div>`;
       if (r.hints >= 1 || r.wrong.length >= 2 || r.solved) help += skillBox(p, r.hints >= 1 || r.wrong.length >= 2);
       if (r.hints >= 1 && p.h) help += `<div class="hintbox"><b>💡 Hint 1:</b> ${p.h[0]}</div>`;
       if (r.hints >= 2 && p.h) help += `<div class="hintbox"><b>💡 Hint 2:</b> ${p.h[1]}</div>`;
@@ -1161,7 +1163,7 @@
     let html = SET.lesson || '';
     if (cards.length || (idx && typeof idx === 'object')) {
       const list = (idx && typeof idx === 'object') ? [idx] : (typeof idx === 'number') ? [cards[idx]] : cards;
-      html = list.map(c => `<div class="lecture"><h2>${c.title}</h2>${c.html}${c.check ? `<div class="checkbox small"><b>Check:</b> ${c.check.q}<br><b>Answer:</b> ${c.check.c[c.check.a]}. ${c.check.why}</div>` : ''}</div>`).join('<hr>');
+      html = list.map(c => `<div class="lecture"><h2>${c.title}</h2>${quickBox(c)}${c.html}${c.check ? `<div class="checkbox small"><b>Check:</b> ${c.check.q}<br><b>Answer:</b> ${c.check.c[c.check.a]}. ${c.check.why}</div>` : ''}</div>`).join('<hr>');
     }
     $('lessonBody').innerHTML = html; $('lessonModal').style.display = 'flex'; $('lessonModal').scrollTop = 0;
   }
