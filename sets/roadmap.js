@@ -9,8 +9,8 @@ window.ROADMAP = [
     { day: '2026-12-23', kind: 'lesson', name: 'Arrangements: when order matters', id: '2026-12-23-cp-arrangements' },
     { day: '2026-12-24', kind: 'lesson', name: 'Choosing groups: when order doesn\'t matter', id: '2026-12-24-cp-choosing' },
     { day: '2026-12-25', kind: 'rest', name: 'Holiday: rest day 🎄' },
-    { day: '2026-12-26', kind: 'lesson', name: 'Casework and counting the opposite' },
-    { day: '2026-12-27', kind: 'test', name: 'Real test: 2018 AMC 8 (with instant report)', id: '2026-12-13-mock-2018' } ] },
+    { day: '2026-12-26', kind: 'lesson', name: 'Casework and counting the opposite', id: '2026-12-26-cp-casework' },
+    { day: '2026-12-27', kind: 'test', name: 'Real test: 2018 AMC 8 (with instant report; open early from Dec 23)', id: '2026-12-13-mock-2018' } ] },
   { unit: '📐 Geometry', items: [
     { day: '2026-12-28', kind: 'lesson', name: 'Angles and triangles' },
     { day: '2026-12-29', kind: 'lesson', name: 'Area and perimeter: cut, move, and add up' },
