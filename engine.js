@@ -1075,13 +1075,15 @@
     if (!SET.realRound && !SET.review && LCARDS().length && ls.lessonSkipped && !twoGroups() && pct !== null && pct < 70) notes.push('📘 Today\'s lesson would make these easier. Tap "Do today\'s lesson now" below (+30 XP).');
     if (unfinished.length) notes.push(`⏭ ${unfinished.length} problem${unfinished.length === 1 ? '' : 's'} not finished yet. You can come back to them anytime.`);
     const me = (window.CATALOG || []).find(c => c.id === SET.id);
-    const nxt = me && me.date ? (window.CATALOG || []).filter(c => c.date && c.date > me.date).sort((a, b) => a.date.localeCompare(b.date))[0] : null;
+    // ➡️ the next quest he hasn't finished (parent, 2026-12-22: "he wants to finish this week's work early"): a button when it's open now
+    const nxt = me && me.date ? (window.CATALOG || []).filter(c => c.date && c.date > me.date && c.id !== SET.id && !((AMC.load(c.id) || {}).finished)).sort((a, b) => a.date.localeCompare(b.date))[0] : null;
+    const nxtOpen = nxt && !(nxt.test && (nxt.openFrom || nxt.date) > AMC.today() && !AMC.preview);
     const html = `<div class="testreport"><h3>📊 Your report card</h3>
       <table><tr><th>Group</th><th>Right on 1st try</th><th>Each problem</th></tr>${row(INTER() ? '📘 Lesson practice' : '📘 Learn as you go', learn)}${row(INTER() ? '💪 Harder practice' : '✏️ Practice', prac)}${row('🏆 Real AMC', real)}</table>
       <p class="small">🟢 alone, first try · 🟡 after a retry or hint · 🔴 needed the solution · ⚪ not finished</p>
       ${skills.length > 1 ? `<table><tr><th>Skill</th><th>Right on 1st try</th></tr>${skills.map(x => `<tr><td>${x.name}</td><td><b>${x.is.filter(ok).length} / ${x.is.length}</b></td></tr>`).join('')}</table>` : ''}
       <h4>💬 Coach's feedback</h4><ul>${notes.map(x => `<li>${x}</li>`).join('')}</ul>
-      ${nxt ? `<p>➡️ <b>Next up:</b> ${nxt.title}</p>` : ''}</div>`;
+      ${nxt ? (nxtOpen ? `<p><a class="btn primary" href="play.html?set=${encodeURIComponent(nxt.id)}">➡️ Want to keep going? Next: ${nxt.title}</a></p>` : `<p>➡️ <b>Next:</b> ${nxt.title} (opens ${nxt.date})</p>`) : ''}</div>`;
     return { html, notes };
   }
   function showResults() {
@@ -1179,8 +1181,8 @@
     }
     // lessons are always open; real tests (catalog test: true) wait for their day so they stay a fair benchmark
     const entry = (window.CATALOG || []).find(c => c.id === SET.id);
-    if (entry && entry.test && entry.date > AMC.today() && new URLSearchParams(location.search).get('all') !== '1' && !AMC.preview) {
-      const [y, m, d] = entry.date.split('-').map(Number);
+    if (entry && entry.test && (entry.openFrom || entry.date) > AMC.today() && new URLSearchParams(location.search).get('all') !== '1' && !AMC.preview) {
+      const [y, m, d] = (entry.openFrom || entry.date).split('-').map(Number);
       fail(`🔒 This real test opens on ${new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}. It's our benchmark, so take it fresh on test day!`);
       return;
     }
