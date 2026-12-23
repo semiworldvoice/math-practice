@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Math Quest</title>
-<link rel="stylesheet" href="style.css?v=20261221e">
+<link rel="stylesheet" href="style.css?v=20261222a">
 </head>
 <body>
 <div class="wrap">
@@ -22,12 +22,12 @@
   <p id="outbox" class="small" style="text-align:center"></p>
 </div>
 
-<script src="config.js?v=20261221e"></script>
-<script src="common.js?v=20261221e"></script>
-<script src="sets/catalog.js?v=20261221e"></script>
-<script src="sets/roadmap.js?v=20261221e"></script>
-<script src="skills.js?v=20261221e"></script>
-<script src="sets/realbank.js?v=20261221e"></script>
+<script src="config.js?v=20261222a"></script>
+<script src="common.js?v=20261222a"></script>
+<script src="sets/catalog.js?v=20261222a"></script>
+<script src="sets/roadmap.js?v=20261222a"></script>
+<script src="skills.js?v=20261222a"></script>
+<script src="sets/realbank.js?v=20261222a"></script>
 <script>
 (function () {
   const today = AMC.today();
@@ -54,16 +54,19 @@
   // A quest is "finished" when its problems are finished (a skipped lesson no longer reopens it).
   const items = CATALOG.filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date));
   const isDone = s => { const st = AMC.load(s.id); return !!(st && st.finished); };
-  const isLocked = s => !!(s.test && s.date > today && !unlockAll);
+  const isLocked = s => !!(s.test && (s.openFrom || s.date) > today && !unlockAll);   // openFrom: a test can open before its planned day
   const href = s => `play.html?set=${encodeURIComponent(s.id)}`;
   const pdf = s => `<a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 Lecture notes (PDF)</a>`;
   const todays = items.filter(s => s.date === today), upcoming = items.filter(s => s.date > today);
   const behind = items.filter(s => s.date < today && !s.test && !isDone(s));
   // the main quest: today's; on a day with nothing planned, the oldest unfinished one, or else the next planned one
-  const main = todays.find(s => !isDone(s)) || todays[0] || behind[0] || upcoming[0] || null;
+  // parent, 2026-12-22 ("he wants to finish this week's work early"): when today's quest is done, the next ready one moves up
+  const openNow = s => !isLocked(s) && !isDone(s);
+  const todayDone = todays.length > 0 && todays.every(isDone);
+  const main = todays.find(s => !isDone(s)) || behind[0] || upcoming.find(openNow) || todays[0] || upcoming[0] || null;
   const badgeOf = s => {
     const st = AMC.load(s.id);
-    if (isLocked(s)) return `<span class="badge">🔒 Opens ${pretty(s.date)}</span>`;
+    if (isLocked(s)) return `<span class="badge">🔒 Opens ${pretty(s.openFrom || s.date)}</span>`;
     if (isDone(s)) return `<span class="badge done">✅ Done</span>`;
     if (st && st.started) return `<span class="badge prog">▶ Continue</span>`;
     return `<span class="badge go">Start →</span>`;
@@ -73,13 +76,16 @@
 
   let html = `<div class="card"><h2 style="margin:0 0 8px">⭐ Today's quest</h2>`;
   if (main) {
-    const label = main.date === today ? '⭐ Today' : main.date < today ? `📌 Not finished yet · planned ${pretty(main.date)}` : `🔜 Next up · ${pretty(main.date)}`;
+    const label = main.date === today ? '⭐ Today' : main.date < today ? `📌 Not finished yet · planned ${pretty(main.date)}` : openNow(main) ? `🚀 Ready now · planned for ${pretty(main.date)}` : `🔜 Next up · ${pretty(main.date)}`;
+    if (todayDone && main.date > today) html += `<p class="small" style="margin:0 0 6px">✅ Today's quest is done. Great work! Want to keep going? Here's the next one:</p>`;
     html += `<div class="set-wrap"><a class="set-item today ${isLocked(main) ? 'locked' : ''}" ${isLocked(main) ? '' : `href="${href(main)}"`}>
       <div><div class="set-date">${label}</div><div class="set-title">${main.title}</div><div class="small">${main.info || ''}</div>
       ${main.focus ? `<div class="small" style="margin-top:4px">🎯 ${main.focus}</div>` : ''}</div>${badgeOf(main)}</a><div class="set-links">${pdf(main)}</div></div>`;
     if (isDone(main) && main.date === today) html += `<p class="small">🎉 Today's quest is done! ${upcoming.length ? `Next up: <b>${upcoming[0].title}</b> (${pretty(upcoming[0].date)}).` : 'Great work.'}</p>`;
   } else html += `<p>No quest is planned for today. Try some real AMC problems below, or open a finished quest to review. 🏆</p>`;
   html += `</div>`;
+  const readyNow = upcoming.filter(s => openNow(s) && (!main || s.id !== main.id));
+  if (readyNow.length) html += `<div class="card"><h2 style="margin:0 0 4px">🚀 Ready now: keep going if you want</h2><p class="small">These are already built. Do them early if you like. The plan below keeps their days.</p>${readyNow.map(s => row(s, `Planned for ${pretty(s.date)}`)).join('')}</div>`;
   const stillToDo = behind.filter(s => !main || s.id !== main.id);
   if (stillToDo.length) html += `<div class="card"><h2 style="margin:0 0 8px">📌 Still to finish</h2>${stillToDo.map(s => row(s, `Planned ${pretty(s.date)}`)).join('')}</div>`;
   // 🗓 the whole plan to the AMC 8 (roadmap.js): ready days link to their quest; the rest say "being prepared" (built a few days ahead)
@@ -88,7 +94,7 @@
     const s = it.id ? CATALOG.find(c => c.id === it.id) : null; if (s) inRM.add(s.id);
     const status = s && isDone(s) ? '<span class="badge done">✅ Done</span>'
       : it.day === today && it.kind !== 'rest' ? (s ? '<span class="badge go">⭐ Today</span>' : '<span class="badge">⭐ Today</span>')
-      : s && isLocked(s) ? `<span class="badge">🔒 Ready · opens ${pretty(s.date)}</span>`
+      : s && isLocked(s) ? `<span class="badge">🔒 Ready · opens ${pretty(s.openFrom || s.date)}</span>`
       : s ? '<span class="badge go">📘 Ready</span>'
       : it.kind === 'rest' ? '<span class="badge">😴 Rest</span>' : it.kind === 'contest' ? '<span class="badge done">🏆 Contest</span>' : '<span class="badge">🛠 Being prepared</span>';
     const icon = { lesson: '📘', test: '🎖️', review: '🔁', rest: '🌙', contest: '🏆' }[it.kind] || '•';
@@ -101,7 +107,7 @@
       <p class="small">Every day from here to the contest. <b>📘 Ready</b> = you can open it now. <b>🛠 Being prepared</b> = your coach builds it a few days ahead, so it can use what you learned.</p>
       ${rmUnits.map(u => `<h3 style="margin:12px 0 4px">${u.unit}</h3><table>${u.items.map(rmRow).join('')}</table>`).join('')}</div>`;
   }
-  const next = upcoming.filter(s => (!main || s.id !== main.id) && !inRM.has(s.id));   // anything planned that isn't on the roadmap
+  const next = upcoming.filter(s => (!main || s.id !== main.id) && !inRM.has(s.id) && !openNow(s));   // anything planned that isn't on the roadmap
   if (next.length) html += `<div class="card"><h2 style="margin:0 0 8px">🔜 Also coming up</h2>${next.map(s => row(s, `Planned for ${pretty(s.date)}`)).join('')}</div>`;
 
   // 🔁 spaced review (only problems from quests on this list)
