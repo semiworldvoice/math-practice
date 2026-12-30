@@ -284,7 +284,7 @@ const QUICK = [
 lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
-  id: '2027-01-02-review-3', kind: 'practice', limitMin: 40, color: '#b0457b',
+  id: '2027-01-02-review-3', kind: 'practice', warmupFrom: '2026-12-31-review-2', limitMin: 40, color: '#b0457b',
   titleText: 'Review Day 3: AND/OR, Picky Spots, GCD & LCM, Squares', title: '🔁 Review Day 3: AND/OR, Picky Spots, GCD &amp; LCM, Squares',
   limitNote: 'Time to wrap up today\'s quest.',
   intro: `<p class="big">Today you review counting choices and lists, plus GCD, LCM, squares and cubes. Every problem is like one that was tricky before, so read the ⚡ rule first, then try it.</p>`,
