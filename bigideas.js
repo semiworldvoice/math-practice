@@ -252,6 +252,8 @@ m6: { u: 'NT', title: 'Even and odd: who has no partner?', from: ['m1', 'a clock
 const ORDER = { CP: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'p1', 'p2', 'p3'], NT: ['n1', 'n2', 'n3', 'n4', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6'] };
 const UNIT = { CP: { name: '🎲 Counting & Probability', root: 'Everything here grows from one picture: <b>the tree of choices</b>.' }, NT: { name: '🔢 Number Theory', root: 'Everything here answers one of two questions: <b>what is it built from?</b> or <b>what is left over?</b>' } };
 
+const VIDEOS = ['p2'];   // ideas with a narrated lesson: videos/<id>.js, shown by watch.html
+
 // which idea each lesson card uses (index = card number in the set)
 const MAP = {
   '2026-11-30-nt-intro': ['n1', 'm1', 'm3', 'n1', 'n1', 'n1', 'n1', 'm6', 'n1'],
@@ -279,7 +281,8 @@ const link = (id, inPage) => `<a href="${inPage ? '' : 'ideas.html'}#${id}" ${in
 // opt.page: links stay on ideas.html · opt.print: PDF (recall answers are printed at the end of the lesson)
 function html(id, opt = {}) {
   const d = D[id]; if (!d) return '';
-  return `<div class="deep">
+  const watch = VIDEOS.includes(id) && !opt.print ? `<p><a class="btn primary" href="watch.html?idea=${id}" target="_blank" rel="noopener">▶ Watch the teacher explain it</a></p>` : '';
+  return `<div class="deep">${watch}
     ${d.from ? `<p class="grow">🌱 <b>Grows from:</b> ${link(d.from[0], opt.page)}, ${d.from[1]}.</p>` : `<p class="grow">🌱 <b>A root idea.</b> ${UNIT[d.u].root}</p>`}
     ${d.body()}
     <div class="keep">📌 <b>Keep this picture:</b> ${d.keep}</div>
