@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Watch the lesson</title>
-<link rel="stylesheet" href="style.css?v=20261229g">
+<link rel="stylesheet" href="style.css?v=20261230a">
 <style>
   .stagebox { position:relative; background:#fff; border:2px solid #cfd9ee; border-radius:14px; overflow:hidden; }
   #stage { width:100%; height:auto; display:block; font-family:Segoe UI,Arial,sans-serif; }
@@ -16,11 +16,16 @@
   #startover { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.86); }
   .vbar { height:8px; background:#e3e9f5; border-radius:4px; margin:10px 0; } .vbar div { height:100%; background:#2f8f6f; border-radius:4px; width:0; }
   .vctl { display:flex; gap:8px; flex-wrap:wrap; align-items:center; } .vctl select { font-size:15px; padding:6px; border-radius:8px; max-width:230px; }
+  .vtop { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  .toc { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:4px 22px; } .toc h3 { margin:6px 0 4px; }
+  .toc a { display:flex; gap:8px; padding:8px 10px; border-radius:8px; text-decoration:none; color:#1f2a44; font-size:16px; line-height:1.35; } .toc a:hover, .toc a:focus { background:#eef4ff; }
+  .toc a.now { background:#fff3c9; font-weight:700; } .toc .mk { width:22px; flex:none; text-align:center; color:#2f8f6f; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="card">
+  <div class="card" id="playerCard">
+    <div class="vtop"><a class="btn ghost" href="watch.html">☰ All videos</a><a class="btn ghost" href="index.html">🏠 All quests</a></div>
     <h1 id="vtitle">▶ Watch the lesson</h1>
     <div class="stagebox"><svg id="stage" viewBox="0 0 800 450" role="img" aria-label="Lesson drawing"></svg><div id="caption"></div>
       <div id="startover"><button class="btn primary" id="startBtn" style="font-size:24px;padding:16px 34px">▶ Start the lesson</button></div></div>
@@ -32,12 +37,13 @@
       <label class="small">Voice <select id="voice"></select></label>
     </div>
     <p class="small">✏️ Keep paper next to you and draw along. When the lesson stops to ask, say your answer out loud before you tap.</p>
-    <div class="actions"><a class="btn ghost" href="index.html">🏠 All quests</a><a class="btn ghost" id="ideaLink" href="ideas.html">📖 Read this idea</a></div>
+    <div class="actions"><a class="btn ghost" id="ideaLink" href="ideas.html">📖 Read this idea</a></div>
   </div>
+  <div class="card" id="tocCard"></div>
 </div>
-<script src="config.js?v=20261229g"></script>
-<script src="common.js?v=20261229g"></script>
-<script src="bigideas.js?v=20261229g"></script>
-<script src="player.js?v=20261229g"></script>
+<script src="config.js?v=20261230a"></script>
+<script src="common.js?v=20261230a"></script>
+<script src="bigideas.js?v=20261230a"></script>
+<script src="player.js?v=20261230a"></script>
 </body>
 </html>
