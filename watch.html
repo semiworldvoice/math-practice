@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watch the lesson</title>
+<link rel="stylesheet" href="style.css?v=20261229c">
+<style>
+  .stagebox { position:relative; background:#fff; border:2px solid #cfd9ee; border-radius:14px; overflow:hidden; }
+  #stage { width:100%; height:auto; display:block; font-family:Segoe UI,Arial,sans-serif; }
+  #stage .in { animation: fadein .7s both; } #stage line.in { stroke-dasharray:1; animation: drawline .8s both; }
+  #stage .hot { animation: pulse 1s 3; }
+  @keyframes fadein { from { opacity:0 } to { opacity:1 } } @keyframes drawline { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } } @keyframes pulse { 50% { opacity:.35 } }
+  #caption { min-height:62px; font-size:20px; line-height:1.5; padding:10px 16px; background:#1f2a44; color:#fff; text-align:center; }
+  #ask { padding:12px 4px; } #ask .choices { grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); }
+  #startover { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.86); }
+  .vbar { height:8px; background:#e3e9f5; border-radius:4px; margin:10px 0; } .vbar div { height:100%; background:#2f8f6f; border-radius:4px; width:0; }
+  .vctl { display:flex; gap:8px; flex-wrap:wrap; align-items:center; } .vctl select { font-size:15px; padding:6px; border-radius:8px; max-width:230px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1 id="vtitle">▶ Watch the lesson</h1>
+    <div class="stagebox"><svg id="stage" viewBox="0 0 800 450" role="img" aria-label="Lesson drawing"></svg><div id="caption"></div>
+      <div id="startover"><button class="btn primary" id="startBtn" style="font-size:24px;padding:16px 34px">▶ Start the lesson</button></div></div>
+    <div id="ask"></div>
+    <div class="vbar"><div id="vprog"></div></div>
+    <div class="vctl">
+      <button class="btn ghost" id="backBtn">⏮ Back</button><button class="btn primary" id="playBtn">⏸ Pause</button><button class="btn ghost" id="fwdBtn">Next ⏭</button>
+      <label class="small">Speed <select id="rate"><option value="0.85">slower</option><option value="1" selected>normal</option><option value="1.15">faster</option></select></label>
+      <label class="small">Voice <select id="voice"></select></label>
+    </div>
+    <p class="small">✏️ Keep paper next to you and draw along. When the lesson stops to ask, say your answer out loud before you tap.</p>
+    <div class="actions"><a class="btn ghost" href="index.html">🏠 All quests</a><a class="btn ghost" id="ideaLink" href="ideas.html">📖 Read this idea</a></div>
+  </div>
+</div>
+<script src="config.js?v=20261229c"></script>
+<script src="common.js?v=20261229c"></script>
+<script src="bigideas.js?v=20261229c"></script>
+<script src="player.js?v=20261229c"></script>
+</body>
+</html>
