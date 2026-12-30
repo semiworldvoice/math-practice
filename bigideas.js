@@ -291,5 +291,5 @@ function html(id, opt = {}) {
       ${d.recall.map(([q, a]) => opt.print ? `<p>${q}<br><span class="small"><b>Answer:</b> ${a}</span></p>` : `<details class="recall"><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
     <p class="small">🔗 <b>Connects to:</b> ${d.links.map(([k, why]) => `${link(k, opt.page)} (${why})`).join(' · ')}</p></div>`;
 }
-window.BIGIDEAS = { video, D, ORDER, UNIT, MAP, SKILL, html, forCard: (set, k) => (MAP[set] || [])[k] || null, forSkill: s => SKILL[s] || null };
+window.BIGIDEAS = { video, hasVideo: k => VIDEOS.includes(k), D, ORDER, UNIT, MAP, SKILL, html, forCard: (set, k) => (MAP[set] || [])[k] || null, forSkill: s => SKILL[s] || null };
 })();
