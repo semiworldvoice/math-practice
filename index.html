@@ -60,7 +60,10 @@
   const href = s => `play.html?set=${encodeURIComponent(s.id)}`;
   const pdf = s => `<a href="notes/${encodeURIComponent(s.id)}.pdf" target="_blank" rel="noopener">📄 Lecture notes (PDF)</a>`;
   const todays = items.filter(s => s.date === today), upcoming = items.filter(s => s.date > today);
-  const behind = items.filter(s => s.date < today && !s.test && !isDone(s));
+  // parent, 2026-12-29 ("skip this"): lessons planned before the review week never come back as unfinished work, even in a browser
+  // that doesn't have his history. They stay in the list of earlier lessons.
+  const FRESH_FROM = '2026-12-30';
+  const behind = items.filter(s => s.date >= FRESH_FROM && s.date < today && !s.test && !isDone(s));
   // the main quest: today's; on a day with nothing planned, the oldest unfinished one, or else the next planned one
   // parent, 2026-12-22 ("he wants to finish this week's work early"): when today's quest is done, the next ready one moves up
   const openNow = s => !isLocked(s) && !isDone(s);
@@ -148,9 +151,9 @@
   html += progressHTML() + AMC.habitHTML(P, null);
 
   // ✅ finished quests, newest first, with the result and the lecture notes
-  const finished = items.filter(s => isDone(s) && (!main || s.id !== main.id)).reverse();
+  const finished = items.filter(s => (isDone(s) || s.date < FRESH_FROM) && (!main || s.id !== main.id)).reverse(), allDone = finished.every(isDone);
   const resultOf = s => { const sm = (AMC.load(s.id) || {}).summary; return !sm ? '' : s.test ? `<b>${sm.solo}/${sm.n}</b> correct` : `⭐ ${sm.stars} · ${sm.solo}/${sm.n} first try`; };
-  html += `<div class="card" id="done"><h2>✅ Finished (${finished.length})</h2>
+  html += `<div class="card" id="done"><h2>${allDone ? '✅ Finished' : '📚 Earlier lessons'} (${finished.length})</h2>
     <p class="small">Tap one to look at it again or review a lesson. Replays are just for practice.</p>
     ${finished.length ? `<table>${finished.map(s => `<tr><td class="small" style="white-space:nowrap">${pretty(s.date)}</td>
       <td><a href="${href(s)}">${s.title}</a></td><td class="small">${resultOf(s)}</td>
