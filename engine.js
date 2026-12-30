@@ -527,7 +527,10 @@
     }
     save();
     const after = INTER() ? Q.findIndex((p, i) => p.lp === undefined && !S.q[i].solved) : -1;   // interleaved: on to the harder problems
-    if (S.finished) showResults(); else { show('quiz'); go(after >= 0 ? after : S.cur); }
+    if (S.finished) { showResults(); return; }
+    const open = after >= 0 ? after : INTER() ? Q.findIndex((p, i) => !S.q[i].solved) : S.cur;     // review days: only skipped problems are left
+    if (open < 0) { finish(true); return; }
+    show('quiz'); go(open);
   }
   // Warm-up: 3 check questions from yesterday's lesson (set.warmupFrom), answered from memory, no reading timer.
   function loadWarmup(then) {
@@ -624,7 +627,7 @@
     const nB = twoGroups() ? GB.length : 0, nR = (S.realPicks || []).length, nL = INTER() ? Q.filter(x => x.lp !== undefined).length : 0, nA = Q.length - nB - nR - nL;
     const groups = [];
     if (nB) groups.push({ name: '📘 Learn as you go', from: 0, len: nB });
-    groups.push({ name: nL ? '💪 Harder practice' : nB ? '💪 On your own' : '✏️ Practice', from: nB + nL, len: nA });
+    if (nA) groups.push({ name: nL ? '💪 Harder practice' : nB ? '💪 On your own' : '✏️ Practice', from: nB + nL, len: nA });
     if (nR) groups.push({ name: '🏆 Real AMC problems', from: nB + nL + nA, len: nR });
     if (nL && p.lp !== undefined) {           // 📘 practice inside the lesson, right after its card
       const b = lpIdx(p.lp), ct = (CARDS()[p.lp] || { title: '' }).title.replace(/<[^>]+>/g, '');
@@ -1170,7 +1173,19 @@
     $('lessonBody').innerHTML = html; $('lessonModal').style.display = 'flex'; $('lessonModal').scrollTop = 0;
   }
 
+  // 🏆 a set can place chosen real problems anywhere (parent, 2026-12-29: review "the mistakes from lessons and AMC"):
+  // { realPr: '2015-10', skill, lp } → a real-problem question. Years outside the bank (2017+ tests) carry their own key: 'C'.
+  function placeReal() {
+    if (!SET.questions || !SET.questions.some(q => q.realPr)) return;
+    SET.questions = SET.questions.map(q => {
+      if (!q.realPr) return q;
+      const y = q.realPr.split('-')[0], n = +q.realPr.split('-')[1], bank = (window.REAL_BANK || {}).keys || {};
+      const keys = q.key ? { [y]: ' '.repeat(n - 1) + q.key } : bank;
+      return Object.assign(realQuestionFor({ keys }, { pr: q.realPr, skill: q.skill }, realR()), { lp: q.lp, ref: q.lp });
+    });
+  }
   function init() {
+    placeReal();
     Q = SET.questions; KEY = AMC.key(SET.id); LIMIT = (SET.limitMin || 40) * 60; TEST = SET.mode === 'test';
     const qsp = new URLSearchParams(location.search);
     GROUPS = !!(SET.practice2 && SET.practice2.length && !TEST && (qsp.get('groups') === '1' || SET.groups === true));
@@ -1188,7 +1203,7 @@
     }
     if (entry && entry.date) { $('notesBtn').href = 'notes/' + SET.id + '.pdf'; $('notesBtn').style.display = ''; }
     BASEQ = SET.realRound || SET.review ? null : (BONUS ? GB : SET.questions);
-    REALADD = !TEST && !BONUS && !SET.realRound && !SET.review && SET.kind === 'practice' && !!(entry && entry.date) && realSkills().length > 0;
+    REALADD = !TEST && !BONUS && !SET.realRound && !SET.review && SET.kind === 'practice' && SET.realN !== 0 && !!(entry && entry.date) && realSkills().length > 0;   // realN: 0 = none added at the end
     if (BASEQ) { try { const s0 = JSON.parse(localStorage.getItem(KEY)); if (s0 && s0.plan) {   // rebuild the saved plan so the saved progress fits
       Q = (s0.plan === 'two' && GROUPS ? GB : []).concat(BASEQ);
       if (s0.realPicks && s0.realPicks.length && window.REAL_BANK) Q = Q.concat(s0.realPicks.map(x => realQuestionFor(REAL_BANK, x, realR())));
