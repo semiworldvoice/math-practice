@@ -280,7 +280,7 @@ const QUICK = [
 lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
-  id: '2026-12-31-review-2', kind: 'practice', limitMin: 40, color: '#b0457b',
+  id: '2026-12-31-review-2', kind: 'practice', warmupFrom: '2026-12-30-review-1', limitMin: 40, color: '#b0457b',
   titleText: 'Review Day 2', title: '🔁 Review Day 2: Picking, Areas & Digit Rules',
   limitNote: 'Time to wrap up today\'s quest.',
   intro: `<p class="big">Today reviews picking without putting back, random points and random orders, plus the divisibility rules and digit puzzles. Every problem is like one that was tricky before, so read the ⚡ rule first, then solve before you pick a letter.</p>`,
