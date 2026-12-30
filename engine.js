@@ -342,6 +342,22 @@
   }
   // ⚡ one-line summary at the top of a card (parent, 2026-12-21: "one sentence or the equation at the top, and how to change it for different questions")
   const quickBox = c => c && c.quick ? `<div class="quickbox"><div><b>⚡ In one line:</b> ${c.quick.rule}</div>${(c.quick.vary || []).length ? `<div class="qvary"><b>🔁 Change it for other questions:</b><ul>${c.quick.vary.map(v => `<li>${v}</li>`).join('')}</ul></div>` : ''}</div>` : '';
+  // 📖 the full lesson with pictures (bigideas.js), folded under the short card (parent, 2026-12-29: "a more detailed lesson, with
+  // illustrations… long-term memory instead of a random trick")
+  const BI = () => window.BIGIDEAS;
+  const deepBox = id => id && BI() && BI().D[id] ? `<details class="deepbox"><summary>📖 Full lesson with pictures: <b>${BI().D[id].title}</b></summary>${BI().html(id)}</details>` : '';
+  // 📘 the lesson that goes with a problem, folded right under it: the short card, then the full lesson. Never during a real test.
+  function renderProblemLesson(i, p) {
+    const el = $('plesson'); if (!el) return;
+    if (TEST && !S.finished) { el.innerHTML = ''; el.dataset.key = ''; return; }
+    const key = SET.id + ':' + (p.pr || '') + ':' + i;
+    if (el.dataset.key === key) return;                    // same problem: keep it open or closed as he left it
+    el.dataset.key = key;
+    const card = lockCardOf(p);
+    const id = BI() && ((p.ref !== undefined && !p.card && BI().forCard(SET.id, p.ref)) || BI().forSkill(p.skill));
+    el.innerHTML = card || id ? `<details class="plesson"><summary>📘 <b>Lesson for this problem:</b> ${card ? card.title.replace(/<[^>]+>/g, '') : BI().D[id].title}</summary>
+      <div class="lecture">${card ? quickBox(card) + card.html : ''}${card ? deepBox(id) : BI().html(id)}</div></details>` : '';
+  }
   let cardTick = null;
   function startLesson() { S.started = true; show('lesson'); renderCard(); }
   function renderCard() {
@@ -353,7 +369,7 @@
       : `📘 Lesson · card ${k + 1 - WARM.length} of ${CARDS().length}`;
     $('lessonBar').style.width = Math.round(100 * (k + 1) / (cards.length + 1)) + '%';
     $('cardTitle').innerHTML = c.title;
-    $('cardBody').innerHTML = quickBox(c) + c.html;
+    $('cardBody').innerHTML = quickBox(c) + c.html + (c.warm ? '' : deepBox(BI() && BI().forCard(SET.id, k - WARM.length)));
     const st = S.lesson.checks[k] || (S.lesson.checks[k] = { wrong: [], ok: false });
     const saved = typedOf()[k];
     let box = '';
@@ -712,7 +728,7 @@
     $('finishBtn').textContent = S.finished ? '📋 Back to results' : (TEST ? '🏁 Finish the test' : '🏁 I\'m done, show results');
     $('soundBtn').textContent = S.sound ? '🔊' : '🔇';
     $('clock').textContent = fmt(S.elapsed); $('clock').style.display = timedSet() || SET.realRound ? '' : 'none';
-    renderPTimer();
+    renderPTimer(); renderProblemLesson(i, p);
     renderDots(); renderHUD();
     save();
   }
@@ -1168,7 +1184,7 @@
     let html = SET.lesson || '';
     if (cards.length || (idx && typeof idx === 'object')) {
       const list = (idx && typeof idx === 'object') ? [idx] : (typeof idx === 'number') ? [cards[idx]] : cards;
-      html = list.map(c => `<div class="lecture"><h2>${c.title}</h2>${quickBox(c)}${c.html}${c.check ? `<div class="checkbox small"><b>Check:</b> ${c.check.q}<br><b>Answer:</b> ${c.check.c[c.check.a]}. ${c.check.why}</div>` : ''}</div>`).join('<hr>');
+      html = list.map(c => `<div class="lecture"><h2>${c.title}</h2>${quickBox(c)}${c.html}${deepBox(BI() && cards.includes(c) ? BI().forCard(SET.id, cards.indexOf(c)) : null)}${c.check ? `<div class="checkbox small"><b>Check:</b> ${c.check.q}<br><b>Answer:</b> ${c.check.c[c.check.a]}. ${c.check.why}</div>` : ''}</div>`).join('<hr>');
     }
     $('lessonBody').innerHTML = html; $('lessonModal').style.display = 'flex'; $('lessonModal').scrollTop = 0;
   }
