@@ -256,7 +256,7 @@ const QUICK = [
 lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
-  id: '2027-01-05-review-6', kind: 'practice', limitMin: 40, color: '#b0457b',
+  id: '2027-01-05-review-6', kind: 'practice', warmupFrom: '2027-01-04-review-5', limitMin: 40, color: '#b0457b',
   titleText: 'Review Day 6', title: '🔁 Review Day 6',
   limitNote: 'Time to wrap up today\'s quest.',
   intro: `<p class="big">Last review day: cases, overlap and counting the opposite, plus common multiples, digit puzzles and divisors. Every problem is like one that was tricky before, so name the tool first, then solve.</p>`,
