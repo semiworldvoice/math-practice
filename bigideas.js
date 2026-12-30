@@ -252,7 +252,7 @@ m6: { u: 'NT', title: 'Even and odd: who has no partner?', from: ['m1', 'a clock
 const ORDER = { CP: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'p1', 'p2', 'p3'], NT: ['n1', 'n2', 'n3', 'n4', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6'] };
 const UNIT = { CP: { name: '🎲 Counting & Probability', root: 'Everything here grows from one picture: <b>the tree of choices</b>.' }, NT: { name: '🔢 Number Theory', root: 'Everything here answers one of two questions: <b>what is it built from?</b> or <b>what is left over?</b>' } };
 
-const VIDEOS = ['c1', 'c2', 'c3', 'c4', 'c6', 'n1', 'n2', 'p1', 'p2', 'p3'];   // ideas with a narrated lesson: videos/<id>.js, shown by watch.html
+const VIDEOS = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'n1', 'n2', 'n3', 'n4', 'p1', 'p2', 'p3'];   // ideas with a narrated lesson: videos/<id>.js, shown by watch.html
 
 // which idea each lesson card uses (index = card number in the set)
 const MAP = {
