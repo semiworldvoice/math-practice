@@ -5,6 +5,13 @@
 (function () {
   const $ = id => document.getElementById(id), id = new URLSearchParams(location.search).get('idea') || '';
   const synth = window.speechSynthesis; let V = null, i = 0, playing = false, run = 0, answered = {};
+  // ☰ table of contents (parent, 2026-12-29: "add a table of contents so that I can click, or a button back to the video page")
+  const seen = () => { try { return JSON.parse(localStorage.getItem('mq_watched') || '{}'); } catch (e) { return {}; } };
+  function contents() {
+    const B = window.BIGIDEAS, w = seen(), li = k => `<a href="watch.html?idea=${k}" class="${k === id ? 'now' : ''}" ${k === id ? 'aria-current="page"' : ''}><span class="mk">${k === id ? '▶' : w[k] ? '✓' : ''}</span><span>${B.D[k].title}</span></a>`;
+    $('tocCard').innerHTML = `${id ? '<h2 style="margin-top:0">☰ All video lessons</h2>' : `<div class="vtop"><h1 style="margin:0">▶ Video lessons</h1><a class="btn ghost" href="index.html">🏠 All quests</a></div><p>Pick a lesson. Each idea grows from the ones above it. ✓ = you watched it to the end.</p>`}
+      <div class="toc">${['CP', 'NT'].map(u => `<div><h3>${B.UNIT[u].name}</h3>${B.ORDER[u].filter(k => B.hasVideo(k)).map(li).join('')}</div>`).join('')}</div>`;
+  }
   // drawing helpers for the lesson files
   window.DRAW = {
     text: (x, y, s, o = {}) => `<text class="in" x="${x}" y="${y}" font-size="${o.s || 22}" text-anchor="${o.a || 'middle'}" fill="${o.c || '#1f2a44'}" font-weight="${o.b === 0 ? 400 : 700}">${s}</text>`,
@@ -61,6 +68,7 @@
     playing = false; $('playBtn').textContent = '🔁 Watch again'; finish();
   }
   function finish() {
+    const w = seen(); w[id] = AMC.today(); try { localStorage.setItem('mq_watched', JSON.stringify(w)); } catch (e) {} contents();
     $('ask').innerHTML = `<div class="checkbox"><b>🎉 That's the whole idea!</b> Now use it while it's fresh.${(V.next || []).length ? '' : ' Go back to your quest tab and try the problems.'}<div class="actions" style="margin-top:8px">${(V.next || []).map(([t, h]) => `<a class="btn primary" href="${h}">${t}</a>`).join('')}</div></div>`;
   }
   function go(n) { i = Math.max(0, Math.min(V.steps.length - 1, n)); play(); }
@@ -72,7 +80,8 @@
   $('voice').onchange = () => { localStorage.setItem('mq_voice', $('voice').value); if (playing) go(i); }; $('rate').onchange = () => { if (playing) go(i); };
   window.addEventListener('pagehide', hush); document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pause(); });
   if (synth) { fillVoices(); synth.onvoiceschanged = fillVoices; } else fillVoices();
-  window.registerVideo = v => { V = v; $('vtitle').textContent = '▶ ' + v.title; document.title = v.title; $('ideaLink').href = 'ideas.html#' + v.id; stageAt(0, false); $('caption').textContent = v.lead || ''; };
-  if (!/^[a-z]\d$/.test(id)) { $('vtitle').textContent = 'No lesson chosen'; return; }
+  window.registerVideo = v => { V = v; if (window.BIGIDEAS && BIGIDEAS.D[id]) v.title = BIGIDEAS.D[id].title; $('vtitle').textContent = '▶ ' + v.title; document.title = v.title; $('ideaLink').href = 'ideas.html#' + v.id; stageAt(0, false); $('caption').textContent = v.lead || ''; };
+  contents();
+  if (!/^[a-z]\d$/.test(id)) { $('playerCard').style.display = 'none'; document.title = 'Video lessons'; return; }
   const sc = document.createElement('script'); sc.src = 'videos/' + id + '.js?v=' + (window.SITE_VERSION || '1'); sc.onerror = () => { $('vtitle').textContent = 'This lesson has no video yet'; $('startover').style.display = 'none'; }; document.head.appendChild(sc);
 })();
