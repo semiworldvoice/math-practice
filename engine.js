@@ -345,7 +345,8 @@
   // 📖 the full lesson with pictures (bigideas.js), folded under the short card (parent, 2026-12-29: "a more detailed lesson, with
   // illustrations… long-term memory instead of a random trick")
   const BI = () => window.BIGIDEAS;
-  const deepBox = id => id && BI() && BI().D[id] ? `<details class="deepbox"><summary>📖 Full lesson with pictures: <b>${BI().D[id].title}</b></summary>${BI().html(id)}</details>` : '';
+  const deepBox = id => id && BI() && BI().D[id] ? `<details class="deepbox"><summary>📖 Full lesson with pictures: <b>${BI().D[id].title}</b></summary>${BI().html(id, { noVideo: true })}</details>` : '';
+  const watchBtn = id => id && BI() ? BI().video(id) : '';
   // 📘 the lesson that goes with a problem, folded right under it: the short card, then the full lesson. Never during a real test.
   function renderProblemLesson(i, p) {
     const el = $('plesson'); if (!el) return;
@@ -356,7 +357,7 @@
     const card = lockCardOf(p);
     const id = BI() && ((p.ref !== undefined && !p.card && BI().forCard(SET.id, p.ref)) || BI().forSkill(p.skill));
     el.innerHTML = card || id ? `<details class="plesson"><summary>📘 <b>Lesson for this problem:</b> ${card ? card.title.replace(/<[^>]+>/g, '') : BI().D[id].title}</summary>
-      <div class="lecture">${card ? quickBox(card) + card.html : ''}${card ? deepBox(id) : BI().html(id)}</div></details>` : '';
+      <div class="lecture">${card ? watchBtn(id) + quickBox(card) + card.html : ''}${card ? deepBox(id) : BI().html(id)}</div></details>` : '';
   }
   let cardTick = null;
   function startLesson() { S.started = true; show('lesson'); renderCard(); }
@@ -369,7 +370,7 @@
       : `📘 Lesson · card ${k + 1 - WARM.length} of ${CARDS().length}`;
     $('lessonBar').style.width = Math.round(100 * (k + 1) / (cards.length + 1)) + '%';
     $('cardTitle').innerHTML = c.title;
-    $('cardBody').innerHTML = quickBox(c) + c.html + (c.warm ? '' : deepBox(BI() && BI().forCard(SET.id, k - WARM.length)));
+    $('cardBody').innerHTML = (c.warm ? '' : watchBtn(BI() && BI().forCard(SET.id, k - WARM.length))) + quickBox(c) + c.html + (c.warm ? '' : deepBox(BI() && BI().forCard(SET.id, k - WARM.length)));
     const st = S.lesson.checks[k] || (S.lesson.checks[k] = { wrong: [], ok: false });
     const saved = typedOf()[k];
     let box = '';
