@@ -290,7 +290,7 @@ const QUICK = [
 lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
-  id: '2027-01-03-review-4', kind: 'practice', limitMin: 40, color: '#b0457b',
+  id: '2027-01-03-review-4', kind: 'practice', warmupFrom: '2027-01-02-review-3', limitMin: 40, color: '#b0457b',
   titleText: 'Review Day 4: Arrangements & Remainders', title: '🔁 Review Day 4: Arrangements &amp; Remainders',
   limitNote: 'Time to wrap up today\'s quest.',
   intro: `<p class="big">Today you review putting things in order, plus remainders: what is left over when you divide. Every problem is like one that was tricky before, so read the ⚡ rule first, then try it.</p>`,
