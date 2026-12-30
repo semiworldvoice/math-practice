@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Big Ideas</title>
+<link rel="stylesheet" href="style.css?v=20261229b">
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>🌳 The Big Ideas</h1>
+    <p class="big">Not 100 tricks. <b>20 ideas that grow out of each other.</b> When you forget a rule, go back to its picture and grow it again.</p>
+    <p class="small">Best way to use this page: read one idea, close it, and say the 📌 picture from memory. Come back tomorrow and try again before you open it.</p>
+    <div class="actions"><a class="btn ghost" href="index.html">🏠 All quests</a></div>
+  </div>
+  <div id="ideas"></div>
+</div>
+<script src="config.js?v=20261229b"></script>
+<script src="common.js?v=20261229b"></script>
+<script src="bigideas.js?v=20261229b"></script>
+<script>
+(function () {
+  const B = window.BIGIDEAS, kids = id => B.ORDER[B.D[id].u].filter(k => B.D[k].from && B.D[k].from[0] === id);
+  const branch = id => `<li><a href="#${id}">${B.D[id].title}</a>${kids(id).length ? `<ul>${kids(id).map(branch).join('')}</ul>` : ''}</li>`;
+  document.getElementById('ideas').innerHTML = ['CP', 'NT'].map(u => `<div class="card"><h2>${B.UNIT[u].name}</h2><p>${B.UNIT[u].root}</p>
+      <ul class="ideatree">${B.ORDER[u].filter(id => !B.D[id].from).map(branch).join('')}</ul></div>
+    ${B.ORDER[u].map(id => `<details class="card idea" id="${id}"><summary><b>${B.D[id].title}</b></summary><div class="lecture">${B.html(id, { page: true })}</div></details>`).join('')}`).join('');
+  const open = () => { const e = document.getElementById(location.hash.slice(1)); if (e && e.tagName === 'DETAILS') { e.open = true; e.scrollIntoView(); } };
+  window.addEventListener('hashchange', open); open();
+})();
+</script>
+</body>
+</html>
