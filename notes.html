@@ -23,11 +23,13 @@
   .fr > span:first-child { border-bottom:1px solid currentColor; padding:0 2px; }
   @media screen { body { padding: 20px; } .printbtn { position: fixed; top: 10px; right: 10px; } }
   @media print { .printbtn { display: none; } }
+  .deepcard { margin-bottom: 14px; } .deepcard svg { break-inside: avoid; } .deep .grow { color:#22704f; } .deep .keep { background:#fff3c9; border-left:5px solid #e0a800; border-radius:8px; padding:7px 12px; margin:8px 0; break-inside:avoid; } .deep .piccap { text-align:center; font-size:13px; color:#555; } .recallbox { background:#f1eefc; border-radius:8px; padding:6px 12px; break-inside:avoid; } .deep .small { font-size:12.5px; color:#555; }
 </style>
 </head>
 <body>
 <button class="printbtn" onclick="window.print()">🖨 Print / Save as PDF</button>
 <div id="doc">Loading…</div>
+<script src="bigideas.js"></script>
 <script>
 window.fr = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
 (function () {
@@ -53,6 +55,8 @@ window.fr = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span
           if (c.check) h += `<div class="check"><b>✋ Check ${i + 1}:</b> ${c.check.q}<div class="opts">${c.check.c.map((t, k) => `<span>(${L[k]}) ${t}</span>`).join('')}</div>My answer: ______</div>`;
           h += `</div>`;
         });
+        const B = window.BIGIDEAS, ids = B ? [...new Set(cards.map((c, i) => B.forCard(set.id, i)).filter(Boolean))] : [];   // 📖 full lessons with pictures
+        if (ids.length) h += `<h1 style="break-before:page">📖 Full lessons: the ideas behind today's cards</h1>` + ids.map(k => `<div class="deepcard"><h2>${B.D[k].title}</h2>${B.html(k, { print: true })}</div>`).join('');
         h += `<div class="card"><h2>📝 Explain it back</h2><p>Without looking, write the 2–3 most important ideas from today, as if you were teaching a friend:</p>
           <div class="notes"><div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div></div></div>`;
         h += `<div class="key"><h2>🔑 Answer key for the checks</h2><ol>${cards.filter(c => c.check).map(c => `<li><b>(${L[c.check.a]}) ${c.check.c[c.check.a]}</b>: ${c.check.why}${(c.check.steps || []).length ? `<ol type="a" style="margin:3px 0 6px">${c.check.steps.map(s => `<li>${s}</li>`).join('')}</ol>` : ''}</li>`).join('')}</ol>
