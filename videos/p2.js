@@ -1,0 +1,45 @@
+// Narrated lesson for big idea p2: the probability tree. Format: see player.js.
+(function () {
+const { text, line, ball, box } = DRAW, RED = '#d64545', BLU = '#2c5bd8', GOLD = '#ffe08a', BRN = '#8a5a00';
+const M = { r1: [70, 190, RED], r2: [115, 175, RED], r3: [155, 205, RED], b1: [85, 240, BLU], b2: [135, 252, BLU] };
+const mar = k => ['m_' + k, ball(M[k][0], M[k][1], 18, M[k][2])];
+const tag = (id, x, y, s) => [id, `<rect class="in" x="${x - 27}" y="${y - 19}" width="54" height="26" rx="5" fill="#fff"/>` + text(x, y, s, { c: BRN, s: 21 })];
+const end = (id, y, s, hi) => [id, (hi ? box(648, y - 20, 86, 38, GOLD, '#b07800') : '') + text(691, y + 7, s)];
+const sq = (n, f) => Array.from({ length: n }, (_, k) => box(282 + (k % 5) * 58, 96 + Math.floor(k / 5) * 58, 50, 50, f)).join('');
+const at = (cells, f, t) => cells.map(k => { const x = 282 + (k % 5) * 58, y = 96 + Math.floor(k / 5) * 58; return box(x, y, 50, 50, f) + (t ? text(x + 25, y + 32, t, { s: 17, c: '#fff' }) : ''); }).join('');
+const first = [0, 1, 2, 5, 6, 7, 10, 11, 12, 15, 16, 17], both = [0, 1, 2, 5, 6, 7];
+
+registerVideo({ id: 'p2', title: 'The probability tree', lead: 'Get paper and a pencil. We will draw this together.',
+  next: [['🔁 Review Day 1', 'play.html?set=2026-12-30-review-1'], ['🔁 Review Day 2', 'play.html?set=2026-12-31-review-2']],
+  steps: [
+  { say: 'One bag, five marbles, and one picture that answers a whole family of probability questions. Let\'s draw it.', add: [['title', text(400, 48, 'The probability tree', { s: 30 })]] },
+  { say: 'Here is the bag. Three red marbles and two blue ones. You take out two marbles, one after the other. The first one stays out.', add: [['bag', box(28, 130, 170, 160, '#f6f1e6', '#b9a77c')], mar('r1'), mar('r2'), mar('r3'), mar('b1'), mar('b2'), ['baglab', text(113, 318, 'the bag', { s: 18, b: 0 })]] },
+  { say: 'What is the chance that both are red? Don\'t calculate yet. Draw first.', add: [['goal', text(400, 48, 'Both red?', { s: 30 })]], rm: ['title'] },
+  { say: 'The first marble is red, or it is blue. So the picture splits into two branches. Draw that now.', add: [['root', ball(262, 225, 10, '#1f2a44')], ['l1', line(272, 220, 408, 140)], ['l2', line(272, 230, 408, 310)], ['n1', ball(430, 130, 22, RED, 'R')], ['n2', ball(430, 320, 22, BLU, 'B')]] },
+  { say: 'What is the chance that the first marble is red?', hot: ['bag', 'n1'], ask: { q: 'P(first is red) = ?', c: ['1/2', '3/5', '1/3', '2/5'], a: 1,
+    right: 'Yes. Three red marbles out of five.', wrong: { 0: 'There are two colors, but not equal numbers of each. Count marbles, not colors.', 2: 'You picked one marble out of three. How many marbles are in the whole bag?', 3: 'That is the chance of blue. How many are red?' } } },
+  { say: 'Write three fifths on the red branch, and two fifths on the blue branch. Together they make one whole, because something must happen.', add: [tag('t1', 335, 180, '3/5'), tag('t2', 335, 280, '2/5')] },
+  { say: 'Now walk along the red branch. One red marble is out. Look at the bag. What has changed?', rm: ['m_r3'], add: [['out', ball(232, 165, 18, RED)]], hot: ['n1', 'out'] },
+  { say: 'What is the chance that the second marble is red too?', ask: { q: 'The first was red. P(second is red) = ?', c: ['3/5', '2/5', '2/4', '3/4'], a: 2,
+    right: 'Exactly. Two reds are left, out of four marbles.', wrong: { 0: 'That would be right if you had put the marble back. Count what is in the bag now.', 1: 'Two reds, that is right. But how many marbles are left in the bag altogether?', 3: 'Four marbles, that is right. But one red is gone. How many reds are left?' } } },
+  { say: 'So this branch splits again. Two fourths for red, and two fourths for blue.', add: [['l3', line(452, 122, 584, 90)], ['l4', line(452, 138, 584, 176)], ['n3', ball(606, 84, 20, RED, 'R')], ['n4', ball(606, 184, 20, BLU, 'B')], tag('t3', 520, 104, '2/4'), tag('t4', 520, 166, '2/4')] },
+  { say: 'What if the first marble was blue? Put the red one back, and take a blue one out. Now three reds are left out of four, and only one blue.', rm: ['out', 'm_b2'], add: [mar('r3'), ['outb', ball(232, 285, 18, BLU)], ['l5', line(452, 312, 584, 276)], ['l6', line(452, 328, 584, 362)], ['n5', ball(606, 270, 20, RED, 'R')], ['n6', ball(606, 370, 20, BLU, 'B')], tag('t5', 520, 290, '3/4'), tag('t6', 520, 352, '1/4')] },
+  { say: 'See how the numbers changed? A branch remembers what happened before it. That is why we never write three fifths twice here.', hot: ['t3', 't4', 't5', 't6'] },
+  { say: 'Both red means walking along the top branch. Three fifths first, and then two fourths. What should we do with these two chances?', hot: ['t1', 't3', 'n1', 'n3'], ask: { q: 'Going along one branch, you…', c: ['add them', 'multiply them', 'use the smaller one'], a: 1,
+    right: 'Yes, multiply. Now let\'s see why.', wrong: { 0: 'Try it. Three fifths plus two fourths is more than one, and a chance can never be more than one.', 2: 'Two fourths only counts the times when the first one was already red. We need both things to happen.' } } },
+  { say: 'Imagine playing this game twenty times. Here are the twenty games.', add: [['pan', box(206, 58, 590, 390, '#ffffff', '#ffffff')], ['s0', sq(20, '#e8edf7')]] },
+  { say: 'In three fifths of the games, the first marble is red. Three fifths of twenty is twelve games.', add: [['s1', at(first, '#f0a3a3')], ['c1', text(682, 150, '12 games:', { s: 20 }) + text(682, 178, 'first is red', { s: 18, b: 0 })]] },
+  { say: 'In half of those twelve, the second one is red too. Half of twelve is six games.', add: [['s2', at(both, RED, 'RR')], ['c2', text(682, 238, '6 games:', { s: 20, c: RED }) + text(682, 266, 'both are red', { s: 18, b: 0 })]] },
+  { say: 'We took a part, and then a part of that part. A part of a part means multiply. Six games out of twenty.', add: [['c3', text(400, 366, '3/5 × 2/4 = 6/20 = 3/10', { s: 28 })]], hot: ['s2'] },
+  { say: 'Back to the tree. Do the same along every branch, and write the answers at the ends.', rm: ['pan', 's0', 's1', 's2', 'c1', 'c2', 'c3'], add: [end('e1', 84, '6/20'), end('e2', 184, '6/20'), end('e3', 270, '6/20'), end('e4', 370, '2/20')] },
+  { say: 'Six, twelve, eighteen, twenty. The four endings make twenty twentieths. That is everything that can happen. If yours don\'t add up to one, look for a mistake.', add: [['sum', text(691, 424, 'total 20/20', { s: 18, c: '#2f8f6f' })]], hot: ['e1', 'e2', 'e3', 'e4'] },
+  { say: 'New question, same picture. What is the chance of getting at least one red?', rm: ['goal'], add: [['goal2', text(400, 48, 'At least one red?', { s: 30 })]], ask: { q: 'P(at least one red) = ?', c: ['6/20', '12/20', '18/20', '2/20'], a: 2,
+    right: 'Yes. Eighteen twentieths, which is nine tenths.', wrong: { 0: 'That is just one ending. Which other endings have a red marble in them?', 1: 'Good start, but both red also counts as at least one. Find every ending that has a red.', 3: 'That is the one ending with no red at all. We want all the others.' } } },
+  { say: 'You can add the three gold endings. Different endings, so we add.', add: [end('e1', 84, '6/20', 1), end('e2', 184, '6/20', 1), end('e3', 270, '6/20', 1)] },
+  { say: 'Or be clever. Only one ending has no red. One minus two twentieths. The same answer, with less work.', add: [['sh', text(400, 424, '1 − 2/20 = 18/20', { s: 24, c: '#2f8f6f' })]], hot: ['e4', 'sh'] },
+  { say: 'Here is what to keep in your head. Along a branch, multiply. Different endings, add. At least one, take one minus none.', rm: ['*'], add: [['k0', text(400, 70, '📌 Keep this picture', { s: 28 })], ['k1', ball(150, 210, 10, '#1f2a44') + line(160, 206, 290, 150) + line(160, 214, 290, 270) + line(290, 150, 420, 116) + line(290, 150, 420, 184)], ['k2', text(600, 146, 'along a branch: ×', { s: 24, c: BLU })], ['k3', text(600, 216, 'different endings: +', { s: 24, c: BLU })], ['k4', text(600, 286, 'at least one: 1 − none', { s: 24, c: BLU })]] },
+  { say: 'Now you are the teacher. A new bag has four red marbles and one blue. Take out two. The first stays out. Draw the tree on paper and explain it out loud. What is the chance that both are red?', rm: ['k0', 'k1'], add: [['y0', text(400, 60, 'Your turn: 4 red, 1 blue', { s: 28 })], ['y1', box(70, 120, 200, 150, '#f6f1e6', '#b9a77c') + ball(115, 165, 18, RED) + ball(170, 160, 18, RED) + ball(225, 172, 18, RED) + ball(138, 222, 18, RED) + ball(200, 226, 18, BLU)]], ask: { q: '4 red, 1 blue, take two. P(both red) = ?', c: ['16/25', '3/5', '4/5', '7/9'], a: 1,
+    right: 'Perfect. Four fifths times three fourths is twelve twentieths, or three fifths.', wrong: { 0: 'You used four fifths twice. The first marble stayed out, so what is left in the bag?', 2: 'That is only the first step. Keep walking along the branch.', 3: 'It looks like you added tops and bottoms. Along a branch, we multiply.' } } },
+  { say: 'You did it. Tomorrow, before you watch or read anything, draw this tree from memory. That is what makes it stay.', rm: ['*'], add: [['z', text(400, 200, '🌳 Draw it again tomorrow,', { s: 30 }) + text(400, 250, 'from memory', { s: 30 })]] }
+] });
+})();
