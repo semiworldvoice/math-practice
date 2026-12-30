@@ -258,7 +258,7 @@ const QUICK = [
 lessonCards.forEach((c, i) => { if (QUICK[i]) c.quick = QUICK[i]; });
 
 registerSet({
-  id: '2027-01-04-review-5', kind: 'practice', limitMin: 40, color: '#b0457b',
+  id: '2027-01-04-review-5', kind: 'practice', warmupFrom: '2027-01-03-review-4', limitMin: 40, color: '#b0457b',
   titleText: 'Review Day 5', title: '🔁 Review Day 5',
   limitNote: 'Time to wrap up today\'s quest.',
   intro: `<p class="big">Today you review choosing, groups and grid paths, plus units digits, repeating patterns, and even and odd. Every problem is like one that was tricky before, and each card starts with the rule in one line.</p>`,
