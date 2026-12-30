@@ -61,7 +61,7 @@
     playing = false; $('playBtn').textContent = '🔁 Watch again'; finish();
   }
   function finish() {
-    $('ask').innerHTML = `<div class="checkbox"><b>🎉 That's the whole idea!</b> Now use it while it's fresh.<div class="actions" style="margin-top:8px">${(V.next || []).map(([t, h]) => `<a class="btn primary" href="${h}">${t}</a>`).join('')}</div></div>`;
+    $('ask').innerHTML = `<div class="checkbox"><b>🎉 That's the whole idea!</b> Now use it while it's fresh.${(V.next || []).length ? '' : ' Go back to your quest tab and try the problems.'}<div class="actions" style="margin-top:8px">${(V.next || []).map(([t, h]) => `<a class="btn primary" href="${h}">${t}</a>`).join('')}</div></div>`;
   }
   function go(n) { i = Math.max(0, Math.min(V.steps.length - 1, n)); play(); }
   function pause() { hush(); playing = false; $('playBtn').textContent = '▶ Play'; }
